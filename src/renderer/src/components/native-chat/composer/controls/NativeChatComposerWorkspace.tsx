@@ -17,6 +17,7 @@ import {
 } from './native-chat-composer-workspace'
 import { NativeChatComposerBranchPicker } from './NativeChatComposerBranchPicker'
 import { NativeChatSlackMirrorItem } from '../../slack-mirror/NativeChatSlackMirrorItem'
+import { NativeChatCodexAuthChip } from '../../codex-auth/NativeChatCodexAuthChip'
 import { NativeChatAntigravityAuthChip } from '../../antigravity-auth/NativeChatAntigravityAuthChip'
 
 // Trim to cap height so flex centering aligns glyphs with icons; clip x only to keep descenders.
@@ -27,11 +28,13 @@ export function NativeChatComposerWorkspace({
   terminalTabId,
   structuredTransport,
   pendingCreationId,
+  codex,
   isWorking = false
 }: {
   terminalTabId: string
   pendingCreationId?: string
   structuredTransport?: NativeChatComposerWorkspaceTarget
+  codex?: boolean
   isWorking?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
@@ -205,7 +208,14 @@ export function NativeChatComposerWorkspace({
         </div>
       )}
       <span className="ml-auto flex min-w-0 shrink items-center empty:hidden">
-        <NativeChatAntigravityAuthChip textClassName={FOOTER_TEXT} />
+        {codex && parsedHost && parsedHost.kind !== 'ssh' ? (
+          <NativeChatCodexAuthChip
+            textClassName={FOOTER_TEXT}
+            environmentId={parsedHost.kind === 'runtime' ? parsedHost.environmentId : null}
+          />
+        ) : (
+          <NativeChatAntigravityAuthChip textClassName={FOOTER_TEXT} />
+        )}
       </span>
     </div>
   )

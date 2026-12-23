@@ -101,6 +101,30 @@ const readCodexAccountUsage: SessionAccountUsageReader = async ({
   const accountHome = await host.deps.launchAccountHome?.(saved).catch(() => null)
   const record = accountHome ? { ...saved, accountHome } : saved
   try {
+    // Codex's subscription RPC cannot report API usage. Only show a reading for this chat's actual launch home.
+    const settings = runtime.requireStore().getSettings()
+    const selected = settings.codexManagedAccounts?.find(
+      (account) =>
+        account.authKind === 'api-key' &&
+        account.id === getSelectedCodexAccountIdForTarget(settings)
+    )
+    if (
+      selected &&
+      normalizeRuntimePathForComparison(selected.managedHomePath) ===
+        normalizeRuntimePathForComparison(
+          requireLegacyAgentSessionAccountHome(record.accountHome).path
+        )
+    ) {
+      const state = await runtime.getUsageRateLimits()?.getState()
+      const limits = state?.codex
+      if (limits?.apiSpend && limits.usageMetadata?.attemptedAccount?.accountId === selected.id) {
+        const { account } = sessionAccountUsageOffer(record, settings, state)
+        if (account) {
+          return { status: 'ok', account, rateLimits: limits }
+        }
+      }
+      return { status: 'unsupported', reason: 'apiKeyAuth' }
+    }
     // Capture the adapter read now; usage never enters the conversation's mutation queue.
     const read = host.deps.agents
       .registration(record.provider)

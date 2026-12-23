@@ -294,7 +294,7 @@ export async function prepareCodexConnectionLaunch(
       codexHome !== env?.CODEX_HOME ||
       codexHome !== launchAccount?.codexHome ||
       envToDelete?.includes('CODEX_HOME') ||
-      !(await codexUsesHostCredentials(codexHome, childEnv)) ||
+      !(await codexUsesHostCredentials(codexHome, childEnv, launchAccount.route === 'managed')) ||
       (acquireInput.targetAccount.accountId === null
         ? launchAccount.route !== 'system'
         : launchAccount.route !== 'managed' ||

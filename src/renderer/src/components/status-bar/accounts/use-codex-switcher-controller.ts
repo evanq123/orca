@@ -5,13 +5,9 @@ import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { AccountOwner } from '@/runtime/provider-accounts/ownership/wsl-host-account-owner'
 import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
 import { emptyCodexAccountsState } from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
-import { selectCodexProviderAccount } from '@/runtime/provider-accounts/observations/runtime-provider-account-selection'
+import { switchCodexAccount } from './switch-codex-account'
 import { useProviderAccountList } from './use-provider-account-list'
 import { useTranslate } from '@/i18n/use-translate'
-import {
-  markLiveCodexSessionsForRestart,
-  resolveCodexRestartPromptAccountLabel
-} from '@/lib/agent-session/accounts/codex/codex-session-restart'
 import {
   getWindowsTerminalCapabilityOwnerKey,
   useWindowsTerminalCapabilities
@@ -28,7 +24,6 @@ import {
 } from './status-bar-runtime-targets'
 import {
   buildCodexStatusSwitchGroups,
-  getCodexStatusActiveId,
   normalizeCodexStatusRuntimeTarget,
   resolveCodexStatusAccountState
 } from './status-bar-codex-accounts'
@@ -124,41 +119,9 @@ export function useCodexSwitcherController(
     if (isSwitching || reauthenticatingAccountId !== null) {
       return
     }
-    const previousActiveAccountId = getCodexStatusActiveId(accountState, target)
     setIsSwitching(true)
     try {
-      const next = await selectCodexProviderAccount(runtimeTarget, {
-        accountId,
-        runtime: target.runtime,
-        wslDistro: target.wslDistro
-      })
-      recordFeatureInteraction('codex-account-switching')
-      setAccounts(next)
-      // Why: remote selections live on the server; local GlobalSettings are untouched, so refetching is pure churn.
-      if (!hasActiveRuntimeEnvironment) {
-        await fetchSettings()
-      }
-      const nextActiveAccountId = getCodexStatusActiveId(next, target)
-      if (previousActiveAccountId !== nextActiveAccountId) {
-        await markLiveCodexSessionsForRestart({
-          previousAccountLabel: resolveCodexRestartPromptAccountLabel(
-            accountState.accounts,
-            previousActiveAccountId
-          ),
-          nextAccountLabel: resolveCodexRestartPromptAccountLabel(
-            next.accounts,
-            nextActiveAccountId
-          ),
-          // Emails can coincide; IDs determine whether switching returns to the launch account.
-          previousAccountId: previousActiveAccountId ?? null,
-          nextAccountId: nextActiveAccountId ?? null,
-          // Only this owner/runtime slot changed; other lanes keep their current launch accounts.
-          owner: runtimeTarget,
-          target,
-          // Why: clearing a distro-less WSL row nulls every distro slot at once.
-          clearsEveryWslDistro: accountId === null
-        })
-      }
+      await switchCodexAccount({ accountId, target, runtimeTarget, accountState, setAccounts })
     } catch (error) {
       console.error('Failed to switch Codex account from status bar:', error)
     }

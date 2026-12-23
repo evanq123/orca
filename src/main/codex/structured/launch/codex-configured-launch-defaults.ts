@@ -6,6 +6,7 @@ import { readNodeFileWithinLimit } from '../../../../shared/file-content/node-bo
 import { isDefinitiveAbsence } from '../../../../shared/errors/definitive-filesystem-absence'
 import { MAX_AGENT_STATE_FILE_BYTES } from '../../configuration/agent-state-file-reader'
 import { getSystemCodexHomePath } from '../../configuration/homes/codex-home-paths'
+import { storedApiKey } from '../../../codex-accounts/credentials/codex-api-key'
 import { isCodexSubscriptionAuth } from '../../../codex-accounts/credentials/codex-account-identity'
 import type { AgentSessionModelOption } from '../../../../shared/agent-session/options/model-catalog/agent-session-model-option'
 import { isFastServiceTier } from '../../../../shared/agent-session/options/model-catalog/structured-agent-session-discovered-model'
@@ -57,10 +58,23 @@ export async function readCodexHomeFile(home: string, name: string): Promise<str
   }
 }
 
+export async function assertSelectedApiKey(
+  account: { authKind?: 'api-key' },
+  perAccountHome: string | null
+) {
+  if (
+    account.authKind === 'api-key' &&
+    (!perAccountHome || !storedApiKey(await readCodexHomeFile(perAccountHome, 'auth.json')))
+  ) {
+    throw new Error('The selected OpenAI key is unavailable. Edit the key in AI Accounts.')
+  }
+}
+
 // Both homes can supply settings during two-way sync. Only the launch home supplies .env.
 export async function codexUsesHostCredentials(
   home: string,
-  env: NodeJS.ProcessEnv
+  env: NodeJS.ProcessEnv,
+  managed = false
 ): Promise<boolean> {
   try {
     if (
@@ -76,7 +90,11 @@ export async function codexUsesHostCredentials(
       }
     }
     const login = await readCodexHomeFile(home, 'auth.json')
-    return !login || isCodexSubscriptionAuth(JSON.parse(login))
+    return (
+      !login ||
+      isCodexSubscriptionAuth(JSON.parse(login)) ||
+      (managed && storedApiKey(login) !== null)
+    )
   } catch {
     return false
   }

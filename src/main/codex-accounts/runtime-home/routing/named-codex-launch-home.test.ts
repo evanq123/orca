@@ -1,3 +1,5 @@
+import type { RateLimitService } from '../../../rate-limits/service/rate-limit-service'
+import type { Store } from '../../../persistence/loading-store/store'
 import { expect, it, vi } from 'vitest'
 import {
   existsSync,
@@ -306,3 +308,68 @@ it('lets an ordinary launch finish when a named chat cancels their shared histor
     expect(ordinary).resolves.toBe(a)
   ])
 })
+
+it.skipIf(process.platform === 'win32')(
+  'imports an isolated key once without activating it and routes only explicit API launches to its home',
+  async () => {
+    const { store, service, system, desktop, b } = await fixture(false)
+    const original = read(join(system, 'auth.json'))
+    const isolated = join(testState.fakeHomeDir, '.codex-api')
+    mkdirSync(isolated)
+    vi.stubEnv('LLM_WORKSPACE', testState.fakeHomeDir)
+    const key = 'sk-proj-synthetic-test-only'
+    const authPath = join(isolated, 'auth.json')
+    const file = JSON.stringify({ auth_mode: 'apikey', OPENAI_API_KEY: key })
+    writeFileSync(authPath, file, { mode: 0o600 })
+    store.updateSettings({
+      agentCmdOverrides: {
+        'codex-api-cli': join(testState.fakeHomeDir, '.local/bin/codex-api-cli')
+      }
+    })
+    const { CodexAccountService } = await import('../../service')
+    const create = () =>
+      new CodexAccountService(
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the test store implements the settings methods used by account selection.
+        store as unknown as Store,
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: quota refresh is intentionally offline.
+        {
+          refreshForCodexAccountChange: async () => {},
+          evictInactiveCodexCache: vi.fn()
+        } as unknown as RateLimitService,
+        service
+      )
+    const accounts = create()
+    const initial = await accounts.listAccounts()
+    expect(initial.activeAccountId).toBe('B')
+    expect(initial.accounts).toHaveLength(3)
+    expect((await create().listAccounts()).accounts).toHaveLength(3)
+    expect(JSON.stringify([initial, store.getSettings()])).not.toContain(key)
+    const api = store.getSettings().codexManagedAccounts.find((row) => row.authKind === 'api-key')!
+    const managedAuth = join(api.managedHomePath, 'auth.json')
+    expect(statSync(managedAuth).mode & 0o777).toBe(0o600)
+    expect(read(managedAuth)).toBe(file)
+    expect(await accounts.billing({ accountId: api.id, action: 'status' })).toEqual({
+      storage: 'off'
+    })
+    await expect(accounts.billing({ accountId: 'B', action: 'status' })).rejects.toThrow()
+    await expect(accounts.saveApiKey({ key: 'invalid' })).rejects.toThrow()
+    await expect(accounts.saveApiKey({ accountId: 'B', key })).rejects.toThrow()
+    await expect(accounts.saveApiKey({ key: 'sk-admin-synthetic-admin-key' })).rejects.toThrow()
+    expect((await accounts.selectAccount(api.id)).activeAccountId).toBe(api.id)
+    const input = { launchEnv: {}, targetAccount: target(api.id), pollWindowsSandboxMarker: false }
+    expect(await desktop.prepareCodexStructuredLaunch(input)).toBe(api.managedHomePath)
+    expect(await service.prepareForCodexLaunch({ runtime: 'host' }, {})).toBe(api.managedHomePath)
+    const replacement = 'sk-proj-replacement-synthetic'
+    await accounts.saveApiKey({ accountId: api.id, key: replacement })
+    expect(JSON.parse(read(managedAuth)).OPENAI_API_KEY).toBe(replacement)
+    writeFileSync(managedAuth, JSON.stringify({ ...JSON.parse(file), tokens: {} }))
+    await expect(desktop.prepareCodexStructuredLaunch(input)).rejects.toMatchObject({
+      reason: 'accountSwitchInProgress'
+    })
+    await expect(service.prepareForCodexLaunch({ runtime: 'host' }, {})).rejects.toThrow()
+    await accounts.selectAccount('B')
+    expect(await service.prepareForCodexLaunch({ runtime: 'host' }, {})).toBe(b)
+    expect(read(authPath)).toBe(file)
+    expect(read(join(system, 'auth.json'))).toBe(original)
+  }
+)

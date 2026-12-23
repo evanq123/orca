@@ -38,11 +38,7 @@ export function pickSourceControlLaunchAgent(args: {
   if (args.defaultAgent && args.defaultAgent !== 'blank' && usable(args.defaultAgent)) {
     return args.defaultAgent
   }
-  return (
-    TUI_AGENT_AUTO_PICK_ORDER.find(
-      (agent) => agent !== 'codex-api-cli' && enabledAgents.includes(agent)
-    ) ?? null
-  )
+  return TUI_AGENT_AUTO_PICK_ORDER.find((agent) => enabledAgents.includes(agent)) ?? null
 }
 
 export type SourceControlLaunchAgentScope = {

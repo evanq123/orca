@@ -1,3 +1,6 @@
+import { formatApiSpend } from '../../../../../shared/agent-usage/display/api-spend-format'
+import { formatApiSpendText } from '../usage/usage-chip-title'
+import { useIntlLocale } from '@/i18n/use-translate'
 import React from 'react'
 import {
   CodexResetActionButton,
@@ -100,6 +103,7 @@ function CodexSwitcherForOwner({
     switchGroups
   } = useCodexSwitcherController(codex, ownerUsage, owner, asSubmenu)
 
+  const locale = useIntlLocale()
   const isBusy = isSwitching || reauthenticatingAccountId !== null
   const signInRequired = codex.status === 'error' && isCodexUsageSignInRequired(codex)
   const authFailureAccount = codex.usageMetadata?.authFailureAccount
@@ -124,6 +128,7 @@ function CodexSwitcherForOwner({
     // Why: sign-in spawns a local `codex login`, so a remote-owned account can't be re-authed from this desktop.
     const showSignInAction =
       !hasActiveRuntimeEnvironment &&
+      !target.apiKey &&
       target.id !== null &&
       (target.active
         ? activeSignInRequired && canSignInLocally
@@ -183,6 +188,14 @@ function CodexSwitcherForOwner({
     inactiveUsage: (typeof rows)[number]['inactiveUsage'],
     usageId: string | null
   ): React.ReactNode {
+    const reading = active ? displayedCodex : inactiveUsage?.rateLimits
+    if (reading?.apiSpend) {
+      return (
+        <span className="text-xs tabular-nums text-muted-foreground">
+          {formatApiSpendText(formatApiSpend(reading.apiSpend, locale), t)}
+        </span>
+      )
+    }
     if (active) {
       return (
         <AccountUsageGauge

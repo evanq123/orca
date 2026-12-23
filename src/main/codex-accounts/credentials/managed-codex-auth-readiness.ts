@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { normalizeRuntimePathForComparison } from '../../../shared/file-access/cross-platform-path'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import type { CodexAccountSelectionTarget } from '../../../shared/agent-accounts/codex/codex-selection-lane'
+import { storedApiKey } from './codex-api-key'
 import { isCodexSubscriptionAuth } from './codex-account-identity'
 
 const AUTH_READY_TIMEOUT_MS = 1_500
@@ -251,6 +252,9 @@ export async function waitForNamedCodexAuth(
 }
 
 export function matchesNamedCodexLogin(contents: string, account: CodexManagedAccount): boolean {
+  if (account.authKind === 'api-key') {
+    return account.managedHomeRuntime === 'host' && storedApiKey(contents) !== null
+  }
   return Boolean(
     account.email.trim() &&
     hasStoredCodexSubscription(contents) &&

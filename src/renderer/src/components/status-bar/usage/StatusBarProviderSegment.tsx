@@ -299,7 +299,7 @@ export function ProviderSegment({
   const chipTitle =
     description && !measuring ? [description, hostLabel].filter(Boolean).join('\n') : undefined
 
-  // Why before "--": an API-key login has no plan windows, so today's spend from local logs stands in.
+  // Why before "--": an API-key login can have spend without plan windows.
   if (p.apiSpend) {
     return (
       <ApiSpendChip
@@ -311,6 +311,18 @@ export function ProviderSegment({
         hostLabel={hostLabel}
         measuring={measuring}
       />
+    )
+  }
+
+  if (p.usageMetadata?.attemptedAccount?.codexApiKey) {
+    return (
+      <span
+        className={chipClass}
+        title={t('accounts.codex.noSpend', 'Codex API key · Billing unavailable')}
+      >
+        <ProviderIcon provider={provider} size={12} />
+        {t('accounts.codex.apiKeyLabel', 'API key')}
+      </span>
     )
   }
 

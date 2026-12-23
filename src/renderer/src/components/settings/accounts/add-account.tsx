@@ -1,5 +1,15 @@
 import { isWindowsUserAgent } from '@/app-shell/platform/user-agent-platform'
-import { Plus, X } from 'lucide-react'
+import { useState } from 'react'
+import { Button } from '../../ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem
+} from '../../ui/dropdown-menu'
+import { Tooltip, TooltipTrigger, TooltipContent } from '../../ui/tooltip'
+import { CodexApiKeyForm } from './codex/CodexApiKeyForm'
+import { KeyRound, LogIn, Plus, X } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { AccountRowActionButton } from './provider-account-list'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
@@ -51,6 +61,8 @@ export function useAddAccount(
   const action = provider === 'codex' ? model.codexAction : model.claudeAction
   const addition = useAccountAddition(provider)
   const remote = accountOwner.kind === 'environment'
+  const [addingKey, setAddingKey] = useState(false)
+  const allowKey = provider === 'codex' && !remote && target.runtime === 'host'
   const here = remote
     ? addition?.target.kind === 'environment' &&
       addition.target.environmentId === accountOwner.environmentId
@@ -114,13 +126,68 @@ export function useAddAccount(
     />
   ) : null
   const row =
-    !addition || !here ? null : remote ? (
+    allowKey && addingKey && !addition ? (
+      <CodexApiKeyForm model={model} close={() => setAddingKey(false)} />
+    ) : !addition || !here ? null : remote ? (
       hostPrompt
     ) : linkSupported ? (
       <AccountSignInRow title={title} url={addition.url} onCancel={cancel} />
     ) : null
+  const label =
+    disabledReason ??
+    t('accounts.directory.addProvider', 'Add {{provider}} account', {
+      provider: getAgentLabel(provider)
+    })
   const button =
-    pending && !row ? (
+    allowKey && !pending ? (
+      <DropdownMenu modal={false}>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost-muted-inset"
+                size="icon-toolbar"
+                className="size-8"
+                disabled={Boolean(disabledReason)}
+                aria-label={label}
+              >
+                <Plus />
+              </Button>
+            </DropdownMenuTrigger>
+          </TooltipTrigger>
+          <TooltipContent side="top" sideOffset={4}>
+            {label}
+          </TooltipContent>
+        </Tooltip>
+        <DropdownMenuContent
+          align="end"
+          onCloseAutoFocus={(event) => {
+            if (addingKey) {
+              event.preventDefault()
+            }
+          }}
+        >
+          <DropdownMenuItem
+            onSelect={() => {
+              setAddingKey(false)
+              add()
+            }}
+          >
+            <LogIn />
+            {t('accounts.codex.chatGpt', 'Sign in with ChatGPT')}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onSelect={() => {
+              reveal('accounts-codex')
+              setAddingKey(true)
+            }}
+          >
+            <KeyRound />
+            {t('accounts.codex.addKey', 'Add OpenAI project key')}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    ) : pending && !row ? (
       <AccountRowActionButton
         className="size-8"
         icon={<X />}

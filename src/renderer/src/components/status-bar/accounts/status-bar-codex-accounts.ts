@@ -134,6 +134,7 @@ export function buildCodexStatusSwitchGroups(
           id: account.id,
           label: getCodexAccountDisplayLabel(account, accountsForTarget),
           name: getManagedAccountPrimaryLabel(account),
+          apiKey: account.authKind === 'api-key',
           detail:
             [
               account.displayName ? account.email : null,
@@ -215,6 +216,7 @@ function getCodexStatusAccountsFromSettings(
       .map((account) => ({
         id: account.id,
         email: account.email,
+        authKind: account.authKind,
         ...withCodexDisplayName(settings, account.id),
         managedHomeRuntime: account.managedHomeRuntime ?? 'host',
         wslDistro: account.wslDistro ?? null,

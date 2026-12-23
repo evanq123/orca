@@ -11,6 +11,7 @@ export type CodexStatusRuntimeTarget = {
 }
 
 export type CodexStatusSwitchTarget = {
+  apiKey?: boolean
   id: string | null
   /** Full one-line label, e.g. for the details header. */
   label: string

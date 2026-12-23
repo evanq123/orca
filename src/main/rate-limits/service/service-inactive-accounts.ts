@@ -8,7 +8,12 @@ import {
 import { startInactiveAntigravityFetch } from './service-inactive-antigravity'
 import { runInactiveClaudeAccountsCoordinator } from './service-inactive-claude-fetch'
 import { delayUnlessAborted } from '../../../shared/concurrency/abort-aware-delay'
-import type { ProviderRateLimits } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
+import { codexApiKeyReading } from '../providers/codex/codex-api-key-reading'
+import { withUsageReadingAccount } from '../providers/usage-reading-account'
+import type {
+  ProviderApiSpend,
+  ProviderRateLimits
+} from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 
 export abstract class RateLimitServiceInactiveAccounts extends RateLimitServicePolling {
   protected abstract claudeReadsByHome(): Map<string, Promise<ProviderRateLimits>>
@@ -160,6 +165,7 @@ export abstract class RateLimitServiceInactiveAccounts extends RateLimitServiceP
     isCancelled: () => boolean,
     signal: AbortSignal
   ): Promise<void> {
+    const before = this.inactiveCodexCache.get(account.id)
     this.inactiveCodexFetching.add(account.id)
     this.pushToRenderer()
     try {
@@ -173,6 +179,9 @@ export abstract class RateLimitServiceInactiveAccounts extends RateLimitServiceP
         return
       }
       const cached = this.inactiveCodexCache.get(account.id) ?? null
+      if (account.readingAccount?.codexApiKey && cached !== (before ?? null)) {
+        return
+      }
       const applied = this.applyStalePolicy(fresh, cached)
       this.inactiveCodexCache.set(account.id, applied)
       this.recordUsageReading(applied, account.id)
@@ -207,6 +216,29 @@ export abstract class RateLimitServiceInactiveAccounts extends RateLimitServiceP
       this.inactiveCodexCache,
       this.inactiveCodexFetching
     )
+  }
+
+  publishCodexBilling(accountId: string, selectedOnHost: boolean, spend: ProviderApiSpend): void {
+    const reading = withUsageReadingAccount(codexApiKeyReading(spend), {
+      accountId,
+      runtime: 'host',
+      wslDistro: null,
+      codexApiKey: true
+    })
+    if (selectedOnHost) {
+      if (this.codexFetchTarget.runtime !== 'host') {
+        return
+      }
+      // Invalidate any poll that started before the billing change.
+      this.codexFetchGeneration += 1
+      this.inactiveCodexCache.delete(accountId)
+      this.providerUsageGate.clearSuspendedReading('codex')
+      this.updateState({ ...this.state, codex: reading })
+    } else if (this.isCurrentInactiveCodexAccount(accountId)) {
+      this.inactiveCodexCache.set(accountId, reading)
+      this.recordUsageReading(reading, accountId)
+      this.pushToRenderer()
+    }
   }
 
   evictInactiveCodexCache(accountId: string): void {

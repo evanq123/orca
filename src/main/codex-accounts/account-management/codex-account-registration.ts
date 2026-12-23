@@ -1,4 +1,5 @@
 import { replaceCodexAuth } from '../../codex/structured/launch/codex-auth-epoch'
+import { apiKeyIdentity, persistImportedKey, saveCodexApiKey } from './codex-api-key-registration'
 import { randomUUID } from 'node:crypto'
 import { copyFileSync, mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
@@ -8,6 +9,7 @@ import {
   WINDOWS_RM_RETRY_DELAY_MS
 } from '../../../shared/file-write/windows-transient-lock-removal'
 import type {
+  CodexApiKeyUpdate,
   CodexManagedAccount,
   CodexRateLimitAccountsState
 } from '../../../shared/agent-accounts/managed-account-types'
@@ -33,7 +35,7 @@ import {
 import type { CodexAccountSelectionTarget } from '../../../shared/agent-accounts/codex/codex-selection-lane'
 import { hostSystemDefaultUsageId } from '../../../shared/agent-accounts/host-system-default-usage'
 
-type CodexAccountRegistrationDependencies = {
+export type CodexAccountRegistrationDependencies = {
   store: Store
   rateLimits: RateLimitService
   runtimeHome: CodexRuntimeHomeService
@@ -66,9 +68,14 @@ function removeStagingHome(stagingHomePath: string): void {
 export class CodexAccountRegistration {
   constructor(private readonly dependencies: CodexAccountRegistrationDependencies) {}
 
+  saveApiKey(update: CodexApiKeyUpdate, migrate = false) {
+    return saveCodexApiKey(this.dependencies, this.add.bind(this), update, migrate)
+  }
+
   async add(
     target?: CodexAccountAddTarget,
-    login: (managedHomePath: string) => Promise<void> = this.dependencies.login
+    login: (managedHomePath: string) => Promise<void> = this.dependencies.login,
+    api?: { migrate: boolean }
   ): Promise<CodexRateLimitAccountsState> {
     const accountId = randomUUID()
     const managedHome = await this.dependencies.managedHomes.create(accountId, target)
@@ -76,7 +83,7 @@ export class CodexAccountRegistration {
     try {
       await this.prepareManagedHomeForLogin(managedHomePath, accountId)
       await login(managedHomePath)
-      return await this.persistCapturedAccount(accountId, managedHome)
+      return await this.persistCapturedAccount(accountId, managedHome, api)
     } catch (error) {
       await this.dependencies.managedHomes.removeUnlessUnproven(error, managedHomePath, accountId)
       throw error
@@ -110,6 +117,9 @@ export class CodexAccountRegistration {
     login: (managedHomePath: string) => Promise<void> = this.dependencies.login
   ): Promise<CodexRateLimitAccountsState> {
     const account = this.dependencies.selection.requireAccount(accountId)
+    if (account.authKind === 'api-key') {
+      throw new Error('Edit this API key in AI Accounts.')
+    }
     const managedHomePath =
       await this.dependencies.managedHomePaths.ensureForReauthentication(account)
     const accountTarget = getCodexSelectionTargetForAccount(account)
@@ -228,18 +238,19 @@ export class CodexAccountRegistration {
 
   private async persistCapturedAccount(
     accountId: string,
-    managedHome: ManagedCodexHomeLocation
+    managedHome: ManagedCodexHomeLocation,
+    api?: { migrate: boolean }
   ): Promise<CodexRateLimitAccountsState> {
-    const identity = await this.dependencies.readIdentityFromHome(
-      managedHome.managedHomePath,
-      accountId
-    )
+    const identity = api
+      ? apiKeyIdentity(this.dependencies.store.getSettings().codexManagedAccounts)
+      : await this.dependencies.readIdentityFromHome(managedHome.managedHomePath, accountId)
     if (!identity.email) {
       throw new Error('Codex login completed, but Orca could not resolve the account email.')
     }
     const now = Date.now()
     const account: CodexManagedAccount = {
       id: accountId,
+      ...(api ? { authKind: 'api-key' } : {}),
       email: identity.email,
       managedHomePath: managedHome.managedHomePath,
       managedHomeRuntime: managedHome.managedHomeRuntime,
@@ -255,6 +266,10 @@ export class CodexAccountRegistration {
 
     const settings = this.dependencies.store.getSettings()
     const selection = normalizeCodexRuntimeSelection(settings)
+    if (api?.migrate) {
+      persistImportedKey(this.dependencies, account)
+      return this.dependencies.selection.snapshot()
+    }
     const targetSelection = getCodexSelectionTargetForAccount(account)
     this.dependencies.selection.saveSettings({
       codexManagedAccounts: [...settings.codexManagedAccounts, account],

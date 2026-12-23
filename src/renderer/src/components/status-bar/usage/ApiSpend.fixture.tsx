@@ -62,6 +62,41 @@ const ROWS: { label: string; providers: ProviderRateLimits[] }[] = [
   },
   { label: 'Claude unpriced', providers: [apiKey('claude', { tokens: 1_234_000 })] },
   { label: 'Codex priced', providers: [apiKey('codex', { costUsd: 1.8, tokens: 2_600_000 })] },
+  {
+    label: 'OpenAI billed',
+    providers: [
+      apiKey('codex', {
+        costUsd: 124.29,
+        openAiBilling: { state: 'ready', capUsd: 250, blocking: false, updatedAt: NOW }
+      })
+    ]
+  },
+  {
+    label: 'At key limit',
+    providers: [
+      apiKey('codex', {
+        costUsd: 10.01,
+        openAiBilling: { state: 'ready', capUsd: 10, blocking: true, updatedAt: NOW }
+      })
+    ]
+  },
+  {
+    label: 'Without a cap',
+    providers: [
+      apiKey('codex', {
+        costUsd: 0,
+        openAiBilling: { state: 'ready', capUsd: null, blocking: false, updatedAt: NOW }
+      })
+    ]
+  },
+  {
+    label: 'Disconnected',
+    providers: [apiKey('codex', { openAiBilling: { state: 'disconnected' } })]
+  },
+  {
+    label: 'Sync failed',
+    providers: [apiKey('codex', { openAiBilling: { state: 'unavailable' } })]
+  },
   { label: 'Muse tokens', providers: [apiKey('muse', { tokens: 2_600_000, pricesKnown: false })] },
   {
     label: 'OpenCode priced',

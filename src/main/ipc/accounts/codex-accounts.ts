@@ -51,6 +51,8 @@ export function registerCodexAccountHandlers(
   ipc.handle('codexAccounts:add', (_event, args?: CodexAccountAddTarget) =>
     codexAccounts.addAccount(args)
   )
+  ipc.handle('codexAccounts:billing', (_event, request) => codexAccounts.billing(request))
+  ipc.handle('codexAccounts:saveApiKey', (_event, update) => codexAccounts.saveApiKey(update))
   ipc.handle('codexAccounts:cancelPendingLogin', () => codexAccounts.cancelPendingLogin())
   ipc.handle('codexAccounts:pendingLoginUrl', () => codexAccounts.getPendingLoginUrl())
   ipc.handle(

@@ -72,7 +72,11 @@ export function isProviderConfigured(
   // An API-key login with tracking on has today's spend to show in place of plan windows; chats
   // billing Google Cloud have that source to show.
   if (provider.status === 'unavailable') {
-    return Boolean(provider.apiSpend || provider.usageMetadata?.chatBilledMethod)
+    return Boolean(
+      provider.apiSpend ||
+      provider.usageMetadata?.chatBilledMethod ||
+      provider.usageMetadata?.attemptedAccount?.codexApiKey
+    )
   }
   // A refresh keeps the settled spend, which stays visible while it runs.
   if (provider.status === 'fetching' && !hasUsageData(provider) && !provider.apiSpend) {

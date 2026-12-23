@@ -1,3 +1,4 @@
+import { codexApiKeyReading } from './codex-api-key-reading'
 import type {
   CodexRateLimitResetOutcome,
   ProviderRateLimits
@@ -166,6 +167,21 @@ async function readCodexRateLimits(
       codexAuthPresenceFailureMessage(authPresence),
       authPresence === 'absent' ? 'unavailable' : 'error'
     )
+  }
+
+  const account = options?.readingAccount
+  if (
+    account?.runtime === 'host' &&
+    account.accountId &&
+    account.codexApiKey &&
+    options?.codexHomePath
+  ) {
+    const { codexKeySpend } = await import('../../../codex-accounts/billing/codex-billing')
+    const apiSpend = await codexKeySpend(account.accountId, options.codexHomePath)
+    if (options.signal?.aborted) {
+      return abortedCodexRateLimitResult()
+    }
+    return codexApiKeyReading(apiSpend)
   }
 
   if (options?.backendUsageOnly) {

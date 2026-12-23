@@ -10,6 +10,28 @@ const spend = (costUsd: number | null, partlyUnpriced = false, tokens = 1_234_56
 })
 
 describe('formatApiSpend', () => {
+  it('retains provider cents, distinguishes absent readings and avoids a false estimate', () => {
+    const billed = (costUsd: number, capUsd: number | null) =>
+      formatApiSpend(
+        {
+          ...spend(costUsd, false, 0),
+          openAiBilling: { state: 'ready', capUsd, updatedAt: 0, blocking: false }
+        },
+        'en-US'
+      )
+    expect(billed(1234.56, 2000).amount).toBe('$1,234.56 / $2,000.00')
+    expect(billed(0, null)).toEqual({
+      amount: '$0.00',
+      tokens: false,
+      idle: false,
+      billing: 'ready'
+    })
+    expect(billed(0.0001, 1).amount).toBe('<$0.01 / $1.00')
+    expect(formatApiSpend({ ...spend(null), openAiBilling: { state: 'unavailable' } }).amount).toBe(
+      '—'
+    )
+  })
+
   it('rounds at the chip boundaries', () => {
     const amounts = [0.004, 0.005, 4.2, 99.994, 99.996, 999.49, 999.5, 1234, 12_345]
     expect(amounts.map((cost) => formatApiSpend(spend(cost), 'en-US').amount)).toEqual([

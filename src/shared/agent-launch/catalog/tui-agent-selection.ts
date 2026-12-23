@@ -21,14 +21,13 @@ export function installedAgentRefusal(
 }
 
 // Single source for launcher order everywhere; also the fallback priority without a selected default.
-export const TUI_AGENT_AUTO_PICK_ORDER = [
+export const TUI_AGENT_AUTO_PICK_ORDER: readonly TuiAgent[] = [
   'claude',
   'claude-agent-teams',
   'openclaude',
   'codex',
   'antigravity',
   'opencodex',
-  'codex-api-cli',
   'grok',
   'copilot',
   'opencode2',
@@ -71,7 +70,7 @@ export const TUI_AGENT_AUTO_PICK_ORDER = [
   'openclaw',
   'codebuddy',
   'jcode'
-] as const satisfies readonly TuiAgent[]
+]
 
 // Fresh installs show Agent Teams; the migration separately preserves legacy hidden defaults.
 export const DEFAULT_DISABLED_TUI_AGENTS = [] as const satisfies readonly TuiAgent[]
@@ -89,6 +88,7 @@ export function pickTuiAgent(
   const detectedSet = detected instanceof Set ? detected : new Set(detected)
   // Another build's host can name an agent this one doesn't know as its default.
   if (
+    preferred !== 'codex-api-cli' &&
     isTuiAgent(preferred) &&
     (detectedSet.has(preferred) || chosenUsable?.(preferred)) &&
     !disabledSet.has(preferred)
@@ -96,7 +96,7 @@ export function pickTuiAgent(
     return preferred
   }
   for (const agent of TUI_AGENT_AUTO_PICK_ORDER) {
-    if (agent !== 'codex-api-cli' && detectedSet.has(agent) && !disabledSet.has(agent)) {
+    if (detectedSet.has(agent) && !disabledSet.has(agent)) {
       return agent
     }
   }
@@ -105,6 +105,9 @@ export function pickTuiAgent(
 
 /** A saved default naming an agent this build doesn't know falls back to automatic selection. */
 export function normalizeDefaultTuiAgent(value: unknown): TuiAgent | 'blank' | null {
+  if (value === 'codex-api-cli') {
+    return 'codex'
+  }
   return value === 'blank' || isTuiAgent(value) ? value : null
 }
 
@@ -154,5 +157,5 @@ export function filterEnabledTuiAgents<T extends TuiAgent>(
   disabled?: Iterable<unknown> | null
 ): T[] {
   const disabledSet = new Set(normalizeDisabledTuiAgents(disabled))
-  return [...agents].filter((agent) => !disabledSet.has(agent))
+  return [...agents].filter((agent) => agent !== 'codex-api-cli' && !disabledSet.has(agent))
 }

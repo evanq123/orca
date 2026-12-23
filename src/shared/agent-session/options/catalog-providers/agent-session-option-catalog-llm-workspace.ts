@@ -188,16 +188,9 @@ function parseLlmWorkspaceCatalogModels(agent: LlmWorkspaceAgent, stdout: string
   }))
 }
 
-const ALL_WORKSPACE_EFFORTS = [
-  'none',
-  'minimal',
-  'low',
-  'medium',
-  'high',
-  'xhigh',
-  'max',
-  'thinking'
-] as const
+const ALL_WORKSPACE_EFFORTS = Object.keys(EFFORT_LABELS).filter(
+  (value) => value !== 'off' && value !== 'default'
+)
 
 function workspaceCliCatalog(
   agent: LlmWorkspaceAgent,
@@ -292,7 +285,7 @@ const DSH_WIRE_EFFORTS: Record<string, string> = { none: 'off', thinking: 'high'
 
 // Keep the native ACP identifiers for model switches; display the gateway's effort labels.
 export function workspaceAcpModels(
-  agent: WorkspaceAcpAgent | 'codex-api-cli',
+  agent: LlmWorkspaceAgent | WorkspaceAcpAgent | 'codex-api-cli',
   stdout: string
 ): AgentSessionModelOption[] {
   const wireEffort = (id: string) =>
@@ -301,15 +294,23 @@ export function workspaceAcpModels(
       : agent === 'qwen-code' && id === 'thinking'
         ? 'default'
         : id
-  return parseLlmWorkspaceModels(stdout).map((model) => ({
-    id: model.id,
-    label: model.label,
-    description: model.description,
-    isDefault: !!model.isDefault,
-    efforts: (model.thinkingLevels ?? []).map(({ id, label }) => ({
-      value: wireEffort(id),
-      label
-    })),
-    ...(model.defaultThinkingLevel ? { defaultEffort: wireEffort(model.defaultThinkingLevel) } : {})
-  }))
+  return parseLlmWorkspaceModels(stdout).map((model) => {
+    const levels = (model.thinkingLevels ?? []).filter(
+      ({ id }) => agent !== 'openclaude' || ['low', 'medium', 'high', 'xhigh', 'max'].includes(id)
+    )
+    return {
+      id: model.id,
+      label: model.label,
+      ...(model.contextWindowTokens ? { contextWindowTokens: model.contextWindowTokens } : {}),
+      description: model.description,
+      isDefault: !!model.isDefault,
+      efforts: levels.map(({ id, label }) => ({
+        value: wireEffort(id),
+        label
+      })),
+      ...(model.defaultThinkingLevel && levels.some(({ id }) => id === model.defaultThinkingLevel)
+        ? { defaultEffort: wireEffort(model.defaultThinkingLevel) }
+        : {})
+    }
+  })
 }

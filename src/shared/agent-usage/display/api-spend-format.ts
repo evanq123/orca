@@ -8,6 +8,7 @@ export type ApiSpendDisplay = {
   tokens: boolean
   /** No usage yet today. */
   idle: boolean
+  billing?: NonNullable<ProviderApiSpend['openAiBilling']>['state']
 }
 
 function usd(amount: number, fractionDigits: number, locale: string | undefined): string {
@@ -41,7 +42,25 @@ export function formatApiSpendUsd(costUsd: number, locale?: string): string {
   return parts.map((part, index) => (index === last ? `${part.value}k` : part.value)).join('')
 }
 
+export function formatBilledUsd(value: number, locale?: string) {
+  return value > 0 && value < 0.005 ? `<${usd(0.01, 2, locale)}` : usd(value, 2, locale)
+}
+
 export function formatApiSpend(spend: ProviderApiSpend, locale?: string): ApiSpendDisplay {
+  const billing = spend.openAiBilling
+  if (billing) {
+    if (billing.state !== 'ready' || spend.costUsd === null) {
+      return {
+        amount: '—',
+        tokens: false,
+        idle: true,
+        billing: billing.state === 'disconnected' ? 'disconnected' : 'unavailable'
+      }
+    }
+    const amount = formatBilledUsd(spend.costUsd, locale)
+    const cap = billing.capUsd === null ? '' : ` / ${formatBilledUsd(billing.capUsd, locale)}`
+    return { amount: `${amount}${cap}`, tokens: false, idle: false, billing: 'ready' }
+  }
   const idle = spend.tokens === 0 && !spend.costUsd
   if (idle && spend.pricesKnown) {
     return { amount: usd(0, 0, locale), tokens: false, idle }

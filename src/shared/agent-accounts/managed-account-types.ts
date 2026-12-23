@@ -17,7 +17,21 @@ export type ManagedDataAccountsState = {
   activeAccountId: string | null
 }
 
+export type CodexBillingRequest = { accountId: string } & (
+  | { action: 'connect'; projectId: string; adminKey: string; remember: boolean }
+  | { action: 'status' | 'disconnect' | 'refresh' }
+)
+
+export type CodexBillingStatus = {
+  storage: 'off' | 'session' | 'protected'
+  issue?: 'credentials' | 'project' | 'match' | 'storage' | 'request'
+  reading?: { updatedAt: number; costUsd: number; capUsd: number | null; blocking: boolean }
+}
+
+export type CodexApiKeyUpdate = { accountId?: string; key: string }
+
 export type CodexManagedAccount = {
+  authKind?: 'api-key'
   id: string
   email: string
   managedHomePath: string
@@ -34,6 +48,7 @@ export type CodexManagedAccount = {
 }
 
 export type CodexManagedAccountSummary = {
+  authKind?: 'api-key'
   id: string
   email: string
   /** The name the user gave this account; the email stays its sign-in identity. */

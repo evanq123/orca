@@ -90,6 +90,7 @@ export type OwnerNotSetUpPlaceholder =
 
 /** The account and runtime slot whose credentials a reading used; a null id is System default. */
 export type UsageReadingAccount = {
+  codexApiKey?: true
   accountId: string | null
   runtime: 'host' | 'wsl'
   wslDistro: string | null
@@ -131,12 +132,16 @@ export type UsageRateLimitMetadata = {
 
 export type AntigravityChatBilledMethod = 'gemini-api-key' | 'agent-platform'
 
-/** Today's local usage for an API-key-billed reading; costUsd is null when nothing was priced. */
+/** Daily by default. A managed Codex key reports monthly usage with an optional target or cap. */
 export type ProviderApiSpend = {
+  /** Actual UTC month costs for this managed OpenAI key across all devices. */
+  openAiBilling?:
+    | { state: 'ready'; updatedAt: number; capUsd: number | null; blocking: boolean }
+    | { state: 'disconnected' | 'unavailable' }
   /** Local calendar day (YYYY-MM-DD) on the host that read the logs. */
   day: string
   costUsd: number | null
-  /** Some of today's usage has no list price, so costUsd is a lower bound. */
+  /** Some usage has no list price, so costUsd is a lower bound. */
   partlyUnpriced: boolean
   tokens: number
   /** False when the agent's logs carry no prices at all (Muse). */

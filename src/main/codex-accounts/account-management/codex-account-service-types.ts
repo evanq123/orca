@@ -75,6 +75,7 @@ export function toCodexManagedAccountSummary(
   return {
     id: account.id,
     email: account.email,
+    ...(account.authKind === 'api-key' ? { authKind: account.authKind } : {}),
     ...(displayName ? { displayName } : {}),
     managedHomeRuntime: account.managedHomeRuntime ?? 'host',
     wslDistro: account.wslDistro ?? null,

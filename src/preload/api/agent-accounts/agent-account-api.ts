@@ -2,6 +2,9 @@ import type {
   ClaudeAccountSelectionChange,
   ClaudeHostRunningSessionsMove,
   ClaudeRateLimitAccountsState,
+  CodexApiKeyUpdate,
+  CodexBillingRequest,
+  CodexBillingStatus,
   CodexRateLimitAccountsState
 } from '../../../shared/agent-accounts/managed-account-types'
 import type { ClaudeHostSelectionChange } from '../../../shared/agent-accounts/claude/claude-pane-account-folder'
@@ -18,6 +21,8 @@ import type { DeepSeekCredentialsStatus } from '../../../shared/agent-accounts/u
 
 export type CodexAccountsApi = {
   list: () => Promise<CodexRateLimitAccountsState>
+  billing: (request: CodexBillingRequest) => Promise<CodexBillingStatus>
+  saveApiKey: (update: CodexApiKeyUpdate) => Promise<CodexRateLimitAccountsState>
   add: (args?: {
     copyLink?: boolean
     runtime?: 'host' | 'wsl'

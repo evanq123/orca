@@ -1,3 +1,4 @@
+import { NativeChatCodexAuthMenu } from '../codex-auth/NativeChatCodexAuthMenu'
 import { useRef } from 'react'
 import { defineFixture } from '../../../component-fixtures/component-fixture'
 import { setRendererUiLanguage } from '@/i18n/i18n'
@@ -22,6 +23,7 @@ import {
 // Dev-only: everything drawn around the message box, every neighbour on, in main's order.
 // Read composer/AGENTS.md before changing the composer or anything above or below it.
 type Scene = {
+  codex?: boolean
   /** The worker island's list open instead of its folded pill. */
   open?: boolean
   /** A question card stands in for the composer, as a chat's does. */
@@ -152,6 +154,7 @@ async function showJumpToLatest(frame: HTMLElement): Promise<void> {
 function scene(
   width: number,
   {
+    codex,
     open = false,
     question = false,
     bare = false,
@@ -195,7 +198,7 @@ function scene(
                   hosted: true,
                   dockTranscript: true,
                   promptReplacesComposer: true,
-                  composer: <RealComposer />,
+                  composer: <RealComposer workspaceFooter={codex ? <CodexFooter /> : undefined} />,
                   promptCard: prompt ? <PromptCard kind={prompt} /> : undefined
                 }
               )}
@@ -211,6 +214,51 @@ function scene(
   })
 }
 
+function CodexFooter() {
+  const runtimeTarget = { runtime: 'host', wslDistro: null } as const
+  return (
+    <div className="mt-1 flex h-5.5 min-w-0 items-center justify-end gap-1.5 px-3 text-2xs text-chat-foreground-faint">
+      <span className="min-w-0 flex-1 truncate">feature/account-switch</span>
+      <NativeChatCodexAuthMenu
+        textClassName="min-w-0 truncate text-2xs"
+        targets={[
+          {
+            id: null,
+            active: true,
+            name: 'System default',
+            label: 'System default',
+            detail: null,
+            runtimeTarget
+          },
+          {
+            id: 'key',
+            active: false,
+            name: 'OpenAI API key',
+            label: 'OpenAI API key',
+            detail: null,
+            apiKey: true,
+            runtimeTarget
+          }
+        ]}
+        system={{
+          hasAuth: true,
+          authKind: 'oauth',
+          email: 'dev@example.com',
+          providerAccountId: null,
+          workspaceLabel: null
+        }}
+        switching={false}
+        onSelect={() => {}}
+        onSettings={() => {}}
+        onRefresh={() => {}}
+      />
+    </div>
+  )
+}
+
+export const codex320 = scene(320, { usage: limitHit, codex: true })
+export const codex390 = scene(390, { usage: limitHit, codex: true })
+export const codex720 = scene(720, { usage: limitHit, codex: true })
 export const limit320 = scene(320, { usage: limitHit })
 export const limit390 = scene(390, { usage: limitHit })
 export const limit720 = scene(720, { usage: limitHit })

@@ -50,7 +50,7 @@ function getApiSpendRowState(
   t: Translate
 ): UsageRosterRowState {
   const display = formatApiSpend(spend, getIntlLocale())
-  if (mode !== 'verbose') {
+  if (display.billing || mode !== 'verbose') {
     return { kind: 'unavailable', statusLabel: formatApiSpendText(display, t) }
   }
   const tokens = t('auto.components.status.bar.UsageRosterPanel.apiSpendTokens', '{{tokens}} tok', {

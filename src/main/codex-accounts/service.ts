@@ -1,18 +1,20 @@
-import { spawn } from 'node:child_process'
 import { windowsSystem32Binary } from '@orca/process-host/windows-system-binary'
-import { assertWslDistroAllowed } from '@orca/process-host/wsl-distro-allowlist'
-import type { WindowsHostInteractiveLoginSpawn } from '../providers/shell-launch/windows/windows-interactive-login-spawn'
-import type { CodexRateLimitAccountsState } from '../../shared/agent-accounts/managed-account-types'
+import { killLoginProcessTree, spawnLogin } from './login/codex-login-process-tree'
+import { billingActions } from './account-management/codex-api-key-registration'
+import { legacyCodexApiKey } from './credentials/codex-api-key'
+import type {
+  CodexApiKeyUpdate,
+  CodexRateLimitAccountsState
+} from '../../shared/agent-accounts/managed-account-types'
 import type { CodexRateLimitResetResult } from '../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { CodexResetCreditExpectedScope } from '../../shared/agent-accounts/codex/codex-reset-credit-scope'
 import type { CodexRuntimeHomeService } from './runtime-home-service'
 import type { Store } from '../persistence/loading-store/store'
 import type { RateLimitService } from '../rate-limits/service/rate-limit-service'
-import { terminateWindowsProcessTree } from '../pty/process-retirement/windows-process-tree-kill'
 import type { CodexAccountSelectionTarget } from '../../shared/agent-accounts/codex/codex-selection-lane'
 import { CodexAccountIdentity } from './credentials/codex-account-identity'
 import { CodexConfigMirror } from './managed-homes/codex-config-mirror'
-import { runCodexLoginSession, type CodexLoginChild } from './login/codex-login-session'
+import { runCodexLoginSession } from './login/codex-login-session'
 import { CodexManagedHomePath } from './managed-homes/codex-managed-home-path'
 import { CodexManagedHomeLifecycle } from './managed-homes/codex-managed-home-lifecycle'
 import { CodexResetCreditCoordinator } from './reset-credits/codex-reset-credit-coordinator'
@@ -32,28 +34,9 @@ import { toCodexManagedAccountSummary } from './account-management/codex-account
 import { CODEX_LOGIN_CANCELLED_MESSAGE } from '../../shared/agent-accounts/codex/codex-auth-errors'
 import type { HostAccountSignInChannel } from '../../shared/agent-accounts/host-account-sign-in-types'
 
-async function killLoginProcessTree(
-  child: CodexLoginChild,
-  interactiveLogin?: WindowsHostInteractiveLoginSpawn | null
-): Promise<void> {
-  const pid = interactiveLogin?.getTerminationPid?.() ?? child.pid
-  if (
-    process.platform === 'win32' &&
-    typeof pid === 'number' &&
-    (child.exitCode ?? child.signalCode) === null
-  ) {
-    const killed = await terminateWindowsProcessTree(pid, {
-      site: 'codex-account-login-teardown'
-    }).catch(() => false)
-    if (killed) {
-      return
-    }
-  }
-  child.kill()
-}
-
 export class CodexAccountService {
   // Serialize settings read-modify-write operations to prevent overlapping account changes losing updates.
+  private readonly initialImport?: Promise<unknown>
   private readonly mutations: HostAccountMutationQueue
   readonly accountMutationIdle = () => this.mutations.idle()
 
@@ -71,6 +54,7 @@ export class CodexAccountService {
   private readonly managedHomes: CodexManagedHomeLifecycle
   private readonly resetCredits: CodexResetCreditCoordinator
   private readonly selection: CodexAccountSelection
+  readonly billing: ReturnType<typeof billingActions>
   private readonly registration: CodexAccountRegistration
 
   constructor(
@@ -114,6 +98,10 @@ export class CodexAccountService {
       removeManagedHome: this.managedHomes.safeRemove.bind(this.managedHomes),
       discardResetAttempts: (accountId) => this.resetCredits.discardForRemovedAccount(accountId)
     })
+    this.billing = billingActions(
+      { selection: this.selection, managedHomePaths: this.managedHomePaths, rateLimits, store },
+      (op) => this.serializeMutation(op)
+    )
     this.registration = new CodexAccountRegistration({
       store,
       rateLimits,
@@ -128,6 +116,12 @@ export class CodexAccountService {
     })
     // Host homes finish within this tick; a WSL home's check runs in the distro, off the main thread.
     void this.configMirror.safeSyncToManagedHomes()
+    const key = legacyCodexApiKey(store.getSettings().agentCmdOverrides?.['codex-api-cli'])
+    if (key) {
+      this.initialImport = this.serializeMutation(() =>
+        this.registration.saveApiKey({ key }, true)
+      ).catch(() => console.warn('[codex-accounts] Could not import the isolated API key.'))
+    }
   }
 
   /** Expose runtime-home status without preparing a launch home. */
@@ -135,8 +129,13 @@ export class CodexAccountService {
     return this.runtimeHome
   }
 
-  listAccounts(): Promise<CodexRateLimitAccountsState> {
+  async listAccounts(): Promise<CodexRateLimitAccountsState> {
+    await this.initialImport
     return this.selection.list()
+  }
+
+  saveApiKey(update: CodexApiKeyUpdate): Promise<CodexRateLimitAccountsState> {
+    return this.serializeMutation(() => this.registration.saveApiKey(update))
   }
 
   async addAccount(target?: CodexAccountAddTarget): Promise<CodexRateLimitAccountsState> {
@@ -245,8 +244,7 @@ export class CodexAccountService {
   }
 
   async selectAccount(accountId: string | null): Promise<CodexRateLimitAccountsState> {
-    this.supersedePendingLogin()
-    return this.mutations.person(() => this.selection.select(accountId), 'select')
+    return this.selectAccountForTarget(accountId)
   }
 
   async selectAccountForTarget(
@@ -305,15 +303,7 @@ export class CodexAccountService {
     try {
       await runCodexLoginSession(managedHomePath, {
         wslCommand: windowsSystem32Binary('wsl.exe'),
-        spawn: ({ command, args, env, stdio }) => {
-          assertWslDistroAllowed(command, args)
-          return spawn(command, args, {
-            stdio,
-            // Hide the outer wrapper; the dedicated login console remains visible.
-            windowsHide: true,
-            env
-          })
-        },
+        spawn: spawnLogin,
         killProcessTree: killLoginProcessTree,
         setCancel: (cancel) => {
           this.cancelPendingCodexLogin = cancel

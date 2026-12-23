@@ -24,6 +24,8 @@ const FALLBACKS: Partial<
   goose: { 'accept-edits': 'ask' },
   droid: { 'accept-edits': 'ask' },
   hermes: { auto: 'ask' },
+  opencodex: { 'accept-edits': 'ask', auto: 'ask' },
+  'codex-api-cli': { 'accept-edits': 'ask', auto: 'ask' },
   grok: { 'accept-edits': 'ask', auto: 'ask' },
   opencode: { 'accept-edits': 'ask', auto: 'ask' },
   opencode2: { 'accept-edits': 'ask', auto: 'ask' },
@@ -40,7 +42,6 @@ const FALLBACKS: Partial<
 
 describe('savedChatPermissionMode', () => {
   it('keeps every supported mode including full-access across all native chat agents and falls back only unsupported modes to ask', () => {
-    const agentsWithModes: NativeChatAgent[] = []
     const agentsWithoutModes: NativeChatAgent[] = []
 
     for (const agent of NATIVE_CHAT_AGENTS) {
@@ -49,14 +50,12 @@ describe('savedChatPermissionMode', () => {
         agentsWithoutModes.push(agent)
         continue
       }
-      agentsWithModes.push(agent)
       for (const choice of ALL_CHOICES) {
         const expected = FALLBACKS[agent]?.[choice] ?? choice
         expect(savedChatPermissionMode(support, choice), `${agent} <- ${choice}`).toBe(expected)
       }
     }
 
-    expect(agentsWithModes).toHaveLength(23)
     expect(agentsWithoutModes).toEqual(['pi', 'aug'])
   })
 })

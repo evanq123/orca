@@ -6,7 +6,7 @@ import type {
 import { formatApiSpend } from '../../../../../shared/agent-usage/display/api-spend-format'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { ProviderIcon } from './provider-usage-labels'
-import { formatApiSpendChipTitle, formatApiSpendUnit } from './usage-chip-title'
+import { formatApiSpendChipTitle, formatApiSpendText, formatApiSpendUnit } from './usage-chip-title'
 
 /** "~$4.20 today" for an API-key login; the amount is muted when nothing ran today. */
 export function ApiSpendChip({
@@ -34,16 +34,25 @@ export function ApiSpendChip({
     ? undefined
     : [formatApiSpendChipTitle(p, spend, t, locale), hostLabel].filter(Boolean).join('\n')
   const unit = formatApiSpendUnit(display, t, compact)
-  const amountClass = display.idle
-    ? 'text-muted-foreground'
-    : compactBar
-      ? 'text-foreground'
-      : undefined
+  const billing = spend.openAiBilling
+  const reached =
+    billing?.state === 'ready' &&
+    (billing.blocking ||
+      (billing.capUsd !== null && spend.costUsd !== null && spend.costUsd >= billing.capUsd))
+  const amount =
+    display.billing && display.billing !== 'ready' ? formatApiSpendText(display, t) : display.amount
+  const amountClass = reached
+    ? 'text-destructive'
+    : display.idle
+      ? 'text-muted-foreground'
+      : compactBar
+        ? 'text-foreground'
+        : undefined
   return (
     <span className={className} title={title}>
       <ProviderIcon provider={p.provider} size={12} />
       <span className="tabular-nums">
-        <span className={amountClass}>{display.amount}</span>
+        <span className={amountClass}>{amount}</span>
         {unit ? <span className="text-muted-foreground">{` ${unit}`}</span> : null}
       </span>
     </span>

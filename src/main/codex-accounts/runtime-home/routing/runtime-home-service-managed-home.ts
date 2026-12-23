@@ -24,6 +24,7 @@ import * as backfill from '../../../codex/history/backfill/codex-session-backfil
 import { getDefaultWslDistro } from '../../../wsl/discovery/distro-catalog'
 import { LazyWslCodexAccountHistoryLaunches } from '../../../codex/history/shared-store/lazy-wsl-codex-account-history'
 import type { CodexAccountSelectionTarget } from '../../../../shared/agent-accounts/codex/codex-selection-lane'
+import { assertSelectedApiKey } from '../../../codex/structured/launch/codex-configured-launch-defaults'
 import type { CodexManagedAccount } from '../../../../shared/agent-accounts/managed-account-types'
 import { CodexRuntimeHomeSync } from '../runtime-home-service-sync'
 import type {
@@ -119,6 +120,7 @@ export abstract class CodexRuntimeHomeManagedHome extends CodexRuntimeHomeSync {
     if (assertHome) {
       await assertHome(perAccountHome)
     }
+    await assertSelectedApiKey(account, perAccountHome)
     if (perAccountHome === null) {
       this.clearSelfContainedManagedSelection(account)
       return null

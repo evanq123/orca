@@ -68,6 +68,10 @@ export const getAccountsCodexSearchEntries = createLocalizedCatalog(() => [
     ),
     keywords: [
       ...translateSearchKeyword('auto.components.settings.accounts.search.70d1b8def5', 'codex'),
+      'OpenAI',
+      'API key',
+      'monthly budget',
+      'OpenAI billing',
       ...translateSearchKeyword('auto.components.settings.accounts.search.06662af91e', 'account'),
       ...translateSearchKeyword(
         'auto.components.settings.accounts.search.e949b08ffb',

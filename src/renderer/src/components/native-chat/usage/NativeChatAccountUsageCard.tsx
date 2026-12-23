@@ -79,8 +79,8 @@ export function NativeChatAccountUsageCard({
                 'This Codex version doesn’t report usage. Update Codex.'
               )
             : t(
-                'components.native-chat.usage.apiKeyAuth',
-                'Codex usage isn’t available with an API key. Sign in to Codex with a ChatGPT account to view usage.'
+                'components.native-chat.usage.apiKeyEstimate',
+                'ChatGPT limits don’t apply to API keys. Check the status bar for estimated API spend.'
               )
           : null
   const retry = (

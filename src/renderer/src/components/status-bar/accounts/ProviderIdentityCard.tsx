@@ -10,6 +10,7 @@ import {
 import { formatTimeAgo, ProviderIcon } from '../usage/provider-usage-labels'
 import { ProviderPanel } from '../usage/provider-usage-panel'
 import { UsageRefreshButton } from '../usage/UsageRefreshButton'
+import { CodexApiSpendStatus } from '../usage/CodexApiSpendStatus'
 import { UsageDisplayToggle } from '../usage/usage-meter'
 
 export function ProviderIdentityCard({
@@ -76,15 +77,19 @@ export function ProviderIdentityCard({
               <UsageDisplayToggle asMenuItem={inMenu} />
             )}
           </div>
-          {statusContent ?? (
-            <ProviderPanel
-              p={p}
-              embedded
-              showResetCredits={false}
-              usageSignInHint={usageSignInHint}
-              usagePercentageDisplay={usagePercentageDisplay}
-              className={isRefreshing ? 'animate-pulse motion-reduce:animate-none' : undefined}
-            />
+          {p.provider === 'codex' && p.apiSpend ? (
+            <CodexApiSpendStatus spend={p.apiSpend} />
+          ) : (
+            (statusContent ?? (
+              <ProviderPanel
+                p={p}
+                embedded
+                showResetCredits={false}
+                usageSignInHint={usageSignInHint}
+                usagePercentageDisplay={usagePercentageDisplay}
+                className={isRefreshing ? 'animate-pulse motion-reduce:animate-none' : undefined}
+              />
+            ))
           )}
           {footer}
         </div>

@@ -46,7 +46,12 @@ export function resolveInactiveCodexAccounts(
             }
           : {}
         : {
-            readingAccount: { accountId: account.id, runtime: 'host' as const, wslDistro: null }
+            readingAccount: {
+              accountId: account.id,
+              runtime: 'host' as const,
+              wslDistro: null,
+              ...(account.authKind === 'api-key' ? { codexApiKey: true as const } : {})
+            }
           }),
       resolveHome: async () => inactiveCodexHomeUnlessStopped(await resolveManagedHome(account))
     }))

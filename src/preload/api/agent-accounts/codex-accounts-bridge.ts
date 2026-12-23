@@ -5,6 +5,10 @@ import type { PreloadApi } from '../../api-types'
 
 export const codexAccountsApi = {
   list: () => ipcRenderer.invoke('codexAccounts:list'),
+  billing: (request: Parameters<PreloadApi['codexAccounts']['billing']>[0]) =>
+    ipcRenderer.invoke('codexAccounts:billing', request),
+  saveApiKey: (update: Parameters<PreloadApi['codexAccounts']['saveApiKey']>[0]) =>
+    ipcRenderer.invoke('codexAccounts:saveApiKey', update),
   add: (args?: Parameters<PreloadApi['codexAccounts']['add']>[0]) =>
     ipcRenderer.invoke('codexAccounts:add', args),
   cancelPendingLogin: (): Promise<boolean> =>

@@ -117,6 +117,7 @@ export async function prepareNamedCodexLaunchHome(
     requireLaunch(
       row?.managedHomePath === account?.managedHomePath &&
         row?.email === account?.email &&
+        row?.authKind === account?.authKind &&
         row?.providerAccountId === account?.providerAccountId &&
         row?.workspaceAccountId === account?.workspaceAccountId &&
         row?.lastAuthenticatedAt === account?.lastAuthenticatedAt
@@ -170,7 +171,9 @@ export async function prepareNamedCodexLaunchHome(
   const recheck = async (path: string | null = result) => {
     requireLaunch(path === result)
     check()
-    requireLaunch(await codexUsesHostCredentials(home, launchEnv ?? {}))
+    requireLaunch(
+      await codexUsesHostCredentials(home, launchEnv ?? {}, account?.authKind === 'api-key')
+    )
     await verifyOwnership()
     if (account) {
       const contents = await readLogin()

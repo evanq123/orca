@@ -108,14 +108,15 @@ export abstract class RateLimitServiceResultPolicy extends RateLimitServiceFetch
     for (const provider of API_SPEND_PROVIDERS) {
       const key = API_SPEND_SLOTS[provider]
       const slot = next[key]
-      if (!slot || slot === this.state[key]) {
+      if (!slot || slot === this.state[key] || slot.usageMetadata?.attemptedAccount?.codexApiKey) {
         continue
       }
       let settled: ProviderRateLimits
       if (this.isApiSpendReading(provider, slot)) {
         refresh.push(provider)
         // A restored reading brings its own saved spend; the slot it replaces has none.
-        const prior = this.state[key]?.apiSpend ?? slot.apiSpend
+        const previous = this.state[key]?.apiSpend
+        const prior = !previous?.openAiBilling ? (previous ?? slot.apiSpend) : slot.apiSpend
         settled = { ...slot, apiSpend: prior?.day === formatLocalDay(new Date()) ? prior : null }
       } else if (slot.apiSpend !== undefined) {
         const { apiSpend: _dropped, ...rest } = slot
@@ -136,6 +137,9 @@ export abstract class RateLimitServiceResultPolicy extends RateLimitServiceFetch
         : provider === 'codex'
           ? this.codexFetchTarget
           : null
+    if (slot.usageMetadata?.attemptedAccount?.codexApiKey) {
+      return false
+    }
     return Boolean(slot.usageMetadata?.apiKeyBilling) && target?.runtime !== 'wsl'
   }
 

@@ -1,3 +1,4 @@
+import { disconnectBilling } from '../billing/codex-billing'
 import { isDeepStrictEqual } from 'node:util'
 import type {
   CodexManagedAccount,
@@ -86,6 +87,9 @@ export class CodexAccountSelection {
   async remove(accountId: string): Promise<CodexRateLimitAccountsState> {
     const account = this.requireAccount(accountId)
     const settings = this.dependencies.store.getSettings()
+    if (account.authKind === 'api-key') {
+      await disconnectBilling(accountId)
+    }
     const nextAccounts = settings.codexManagedAccounts.filter((entry) => entry.id !== accountId)
     const previousSelection = normalizeCodexRuntimeSelection(settings)
     const nextSelection = removeCodexAccountIdFromSelection(previousSelection, accountId)
@@ -172,6 +176,9 @@ export class CodexAccountSelection {
       ) {
         throw new Error('That Codex account belongs to a different runtime.')
       }
+      if (beforeCommit && account.authKind === 'api-key') {
+        throw new Error('API billing requires a manual switch.')
+      }
       if (beforeCommit) {
         const identity = this.dependencies.readIdentityFromHostHome(
           account.managedHomePath,
@@ -249,9 +256,15 @@ export class CodexAccountSelection {
       console.warn(
         '[codex-accounts] Managed home holds a different Codex login; updating its label'
       )
+      if (account.authKind === 'api-key') {
+        void disconnectBilling(account.id).catch(() =>
+          console.warn('[codex-accounts] Could not clear billing access.')
+        )
+      }
       changed = true
       return {
         ...account,
+        authKind: undefined,
         email: identity.email,
         providerAccountId: identity.providerAccountId,
         workspaceLabel: identity.workspaceLabel,

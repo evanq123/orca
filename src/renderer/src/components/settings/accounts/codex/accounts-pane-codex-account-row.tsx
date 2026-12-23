@@ -1,3 +1,9 @@
+import { EditCodexApiKey } from './CodexApiKeyForm'
+import { formatApiSpend } from '../../../../../../shared/agent-usage/display/api-spend-format'
+import {
+  formatApiSpendText,
+  openAiBillingDetails
+} from '../../../status-bar/usage/usage-chip-title'
 import { LogIn } from 'lucide-react'
 import { LoadingSpinner } from '../../../ui/LoadingSpinner'
 import type { CodexRateLimitAccountsState } from '../../../../../../shared/agent-accounts/managed-account-types'
@@ -54,6 +60,7 @@ export function renderCodexAccountRow(
     accountOwner,
     usageActions
   } = model
+  const api = account.authKind === 'api-key'
   const isActive = providerAccountIsActiveInView(
     account,
     codexAccounts,
@@ -61,18 +68,20 @@ export function renderCodexAccountRow(
     accountVisibilityOptions
   )
   // Desktop rate-limit polls cannot describe remote-owned account auth.
-  const accountAuthWarning = isRemoteAccountScope
-    ? null
-    : getCodexAccountAuthWarning({
-        limits: codexRateLimits,
-        target: codexRateLimitTarget,
-        runtime: accountRuntime,
-        activeAccountId: activeCodexAccountId,
-        accountId: account.id
-      })
+  const accountAuthWarning =
+    api || isRemoteAccountScope
+      ? null
+      : getCodexAccountAuthWarning({
+          limits: codexRateLimits,
+          target: codexRateLimitTarget,
+          runtime: accountRuntime,
+          activeAccountId: activeCodexAccountId,
+          accountId: account.id
+        })
   const needsReauthentication = Boolean(accountAuthWarning)
   const accountRuntimeView = getProviderAccountRuntime(account)
-  const pauseControl = accountRuntimeView.runtime === 'host' ? model.pausedAccounts : undefined
+  const pauseControl =
+    !api && accountRuntimeView.runtime === 'host' ? model.pausedAccounts : undefined
   const isPaused = pauseControl?.isPaused('codex', account.id) === true
   const accountDetail = getCodexAccountDisplayDetail(account, codexAccounts.accounts)
   const accountUsage = needsReauthentication
@@ -89,11 +98,12 @@ export function renderCodexAccountRow(
     !observedReading.usageMetadata?.ownerNotSetUp &&
     isConfirmedSignedOut(observedReading)
   const rowNeedsSignIn =
-    needsReauthentication ||
-    signedOut ||
-    (observedReading !== null &&
-      observedReading.status === 'error' &&
-      isCodexUsageSignInRequired(observedReading))
+    !api &&
+    (needsReauthentication ||
+      signedOut ||
+      (observedReading !== null &&
+        observedReading.status === 'error' &&
+        isCodexUsageSignInRequired(observedReading)))
   const reading = rowNeedsSignIn ? null : observedReading
   const plan = getObservedCodexAccountPlan(codexAccountUsage, account, accountRuntimeView)
   const accountLabel = getManagedAccountPrimaryLabel(account)
@@ -137,7 +147,7 @@ export function renderCodexAccountRow(
   const subtitle = joinAccountDetails([
     account.displayName ? account.email : null,
     accountDetail,
-    plan,
+    api ? t('accounts.codex.payAsYouGo', 'Pay as you go') : plan,
     needsReauthentication
       ? t(
           'auto.components.settings.AccountsPane.3d245ef7d9',
@@ -238,7 +248,13 @@ export function renderCodexAccountRow(
       info={
         <>
           {lastSignedInTitle && <div className="text-muted-foreground">{lastSignedInTitle}</div>}
-          {rowNeedsSignIn ? (
+          {api ? (
+            openAiBillingDetails(
+              reading?.apiSpend?.openAiBilling ?? { state: 'disconnected' },
+              t,
+              intlLocale
+            )
+          ) : rowNeedsSignIn ? (
             <div>{t('auto.components.settings.AccountsPane.93c47b333a', 'Needs sign-in')}</div>
           ) : (
             <AccountUsageDetails limits={reading} />
@@ -246,7 +262,13 @@ export function renderCodexAccountRow(
         </>
       }
       usage={
-        rowNeedsSignIn ? undefined : (
+        api ? (
+          reading?.apiSpend ? (
+            <span className="text-xs tabular-nums text-muted-foreground">
+              {formatApiSpendText(formatApiSpend(reading.apiSpend, intlLocale), t)}
+            </span>
+          ) : null
+        ) : rowNeedsSignIn ? undefined : (
           <AccountCardUsage
             provider="codex"
             reading={reading}
@@ -283,6 +305,9 @@ export function renderCodexAccountRow(
               {signInAgainLabel}
             </Button>
           ) : null}
+          {api && !isRemoteAccountScope ? (
+            <EditCodexApiKey model={model} account={account} />
+          ) : null}
           <AccountRowMoreMenu
             reapply={
               isActive && selectAccount
@@ -301,7 +326,7 @@ export function renderCodexAccountRow(
               onRename: () => setRenameTarget(renameTargetFor('codex', account, accountRuntimeView))
             }}
             signInAgain={
-              rowNeedsSignIn
+              api || rowNeedsSignIn
                 ? undefined
                 : {
                     label: signInAgainLabel,
