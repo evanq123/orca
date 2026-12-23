@@ -1,3 +1,4 @@
+import { isolatedCodexConfig } from './isolated-codex-config'
 import type { TuiAgent } from './tui-agent'
 import {
   getOrcaCliCommandNameForPlatform,
@@ -71,8 +72,8 @@ const TUI_AGENT_CONFIG_SOURCE: Record<TuiAgent, TuiAgentConfigSource> = {
     draftPasteReadyTimeoutMs: 20_000,
     submitRetryDelayMs: 1200
   },
-  // prettier-ignore
-  opencodex: { detectCmd: 'opencodex', promptInjectionMode: 'argv', argvPromptSeparator: '--', windowsInputRecordPasteNewline: 'alt-enter', draftPasteReadySignal: 'codex-composer-prompt', draftPasteReadyTimeoutMs: 20_000, submitRetryDelayMs: 1200 },
+  opencodex: isolatedCodexConfig('opencodex'),
+  'codex-api-cli': isolatedCodexConfig('codex-api-cli'),
   autohand: { detectCmd: 'autohand', promptInjectionMode: 'stdin-after-start' },
   ante: {
     detectCmd: 'ante',

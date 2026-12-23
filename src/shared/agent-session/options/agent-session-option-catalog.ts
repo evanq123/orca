@@ -100,6 +100,15 @@ export function sessionOptionValueIsValid(value: unknown): value is SessionOptio
 const LAUNCH_CATALOGS: AgentSessionOptionCatalogMap = {
   copilot: COPILOT_LAUNCH_OPTION_CATALOG,
   pi: PI_LAUNCH_OPTION_CATALOG,
+  'codex-api-cli': {
+    supportsWorkerLaunchPreferences: true,
+    discoveredModelsAreAuthoritative: true,
+    models: [],
+    modelApply: CODEX_SESSION_OPTION_CATALOG.modelApply,
+    unknownModelOptions: CODEX_SESSION_OPTION_CATALOG.unknownModelOptions?.filter(
+      (option) => option.id === 'effort'
+    )
+  },
   opencode: workspaceLaunchCatalog('opencode'),
   opencode2: workspaceLaunchCatalog('opencode2'),
   'qwen-code': workspaceLaunchCatalog('qwen-code'),

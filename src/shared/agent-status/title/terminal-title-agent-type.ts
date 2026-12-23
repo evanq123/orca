@@ -147,6 +147,9 @@ function computeAgentLabel(title: string): string | null {
     return 'Pi'
   }
   // Prefer explicit agent tokens over Claude’s generic spinner; token boundaries exclude similarly named workspace paths.
+  if (titleHasAgentName(title, 'codex-api-cli')) {
+    return 'Codex API'
+  }
   if (titleHasAgentName(title, 'opencodex')) {
     return 'OpenCodex'
   }
@@ -215,6 +218,7 @@ const TITLE_LABEL_TO_AGENT: Partial<Record<string, TerminalAgent>> = {
   OpenClaude: 'openclaude',
   Codex: 'codex',
   OpenCodex: 'opencodex',
+  'Codex API': 'codex-api-cli',
   'Qoder CLI': 'qoder',
   'Qoder CLI CN': 'qoder-cn',
   'Qoder CLI China': 'qoder-cn',

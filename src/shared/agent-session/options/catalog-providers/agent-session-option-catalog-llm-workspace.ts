@@ -292,7 +292,7 @@ export function workspaceLaunchCatalog(agent: WorkspaceAcpAgent): AgentSessionOp
 
 // Keep the native ACP identifiers for model switches; display the gateway's effort labels.
 export function workspaceAcpModels(
-  agent: WorkspaceAcpAgent,
+  agent: WorkspaceAcpAgent | 'codex-api-cli',
   stdout: string
 ): AgentSessionModelOption[] {
   const wireEffort = (id: string) => {

@@ -28,6 +28,7 @@ export const TUI_AGENT_AUTO_PICK_ORDER = [
   'codex',
   'antigravity',
   'opencodex',
+  'codex-api-cli',
   'grok',
   'copilot',
   'opencode2',
@@ -95,7 +96,7 @@ export function pickTuiAgent(
     return preferred
   }
   for (const agent of TUI_AGENT_AUTO_PICK_ORDER) {
-    if (detectedSet.has(agent) && !disabledSet.has(agent)) {
+    if (agent !== 'codex-api-cli' && detectedSet.has(agent) && !disabledSet.has(agent)) {
       return agent
     }
   }

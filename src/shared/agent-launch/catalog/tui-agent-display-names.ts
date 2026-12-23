@@ -8,6 +8,7 @@ export const TUI_AGENT_DISPLAY_NAMES: Record<TuiAgent, string> = {
   openclaude: 'OpenClaude',
   codex: 'Codex',
   opencodex: 'OpenCodex',
+  'codex-api-cli': 'Codex API',
   devin: 'Devin',
   ante: 'Ante',
   trae: 'Trae',

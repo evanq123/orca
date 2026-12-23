@@ -1,3 +1,4 @@
+import { CODEX_API_LAUNCH_SPEC } from './codex-api-launch-spec'
 import { join } from 'node:path'
 import { GROK_ACP_DIALECT } from '../acp-dialects/grok-dialect'
 import { OMP_ACP_DIALECT } from '../acp-dialects/omp-dialect'
@@ -203,6 +204,7 @@ const OMP_LAUNCH_SPEC: AcpLaunchSpec = {
 }
 
 export const ACP_LAUNCH_SPECS: readonly AcpLaunchSpec[] = [
+  CODEX_API_LAUNCH_SPEC,
   GROK_LAUNCH_SPEC,
   OPENCODE_LAUNCH_SPEC,
   OPENCODE2_LAUNCH_SPEC,

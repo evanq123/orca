@@ -34,6 +34,12 @@ export function primaryAgentCatalogEntries(): AgentCatalogEntry[] {
       homepageUrl: 'https://github.com/openai/codex'
     },
     {
+      id: 'codex-api-cli',
+      label: 'Codex API',
+      cmd: 'codex-api-cli',
+      homepageUrl: 'https://github.com/openai/codex'
+    },
+    {
       id: 'opencodex',
       label: 'OpenCodex',
       cmd: 'opencodex',
