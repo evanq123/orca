@@ -4,6 +4,7 @@ import type { AgentSessionOptionCatalog } from './agent-session-option-catalog-t
 // OpenCode's model variants; `default` keeps the model's own default.
 export const OPENCODE_LAUNCH_EFFORTS = [
   'none',
+  'thinking',
   'minimal',
   'low',
   'medium',

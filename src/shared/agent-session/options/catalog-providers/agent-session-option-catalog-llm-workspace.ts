@@ -1,4 +1,5 @@
 import { agentChoiceCliApply } from '../../../agent-launch/choices/agent-choice-cli-apply'
+import type { AgentSessionModelOption } from '../model-catalog/agent-session-model-option'
 import type { CommitMessageModel } from '../../../source-control/ai/generation/commit-message-agent-spec'
 import type {
   AgentSessionOptionCatalog,
@@ -249,4 +250,66 @@ export const OPENCODEX_SESSION_OPTION_CATALOG: AgentSessionOptionCatalog = {
     command: `opencodex ${LLM_WORKSPACE_MODEL_LIST_ARGS.join(' ')}`,
     parse: (stdout) => parseLlmWorkspaceCatalogModels('opencodex', stdout)
   }
+}
+
+const workspaceAcpAgents = ['opencode', 'opencode2', 'qwen-code', 'hermes', 'dsh'] as const
+type WorkspaceAcpAgent = (typeof workspaceAcpAgents)[number]
+
+export function isWorkspaceAcpAgent(agent: string): agent is WorkspaceAcpAgent {
+  return workspaceAcpAgents.some((id) => agent === id)
+}
+
+export function workspaceLaunchCatalog(agent: WorkspaceAcpAgent): AgentSessionOptionCatalog {
+  const efforts = [...ALL_WORKSPACE_EFFORTS, 'default', 'off']
+  return {
+    supportsWorkerLaunchPreferences: true,
+    discoveredModelsAreAuthoritative: true,
+    models: [],
+    modelApply: agentChoiceCliApply(
+      agent,
+      [{ kind: 'value', names: ['--model', '-m'], lift: 'separate-and-long-equals' }],
+      '--model'
+    ),
+    unknownModelOptions: [
+      {
+        id: 'effort',
+        label: 'Reasoning effort',
+        category: 'thought_level',
+        kind: {
+          type: 'select',
+          choices: efforts.map((value) => ({ value, label: formatEffortLabel(value) })),
+          defaultValue: ''
+        },
+        apply: agentChoiceCliApply(
+          agent,
+          [{ kind: 'value', names: ['--effort'], lift: 'separate-and-long-equals' }],
+          '--effort'
+        )
+      }
+    ]
+  }
+}
+
+// Keep the native ACP identifiers for model switches; display the gateway's effort labels.
+export function workspaceAcpModels(
+  agent: WorkspaceAcpAgent,
+  stdout: string
+): AgentSessionModelOption[] {
+  const wireEffort = (id: string) => {
+    if (agent === 'dsh') {
+      return id === 'none' ? 'off' : id === 'thinking' ? 'high' : id
+    }
+    return agent === 'qwen-code' && id === 'thinking' ? 'default' : id
+  }
+  return parseLlmWorkspaceModels(stdout).map((model) => ({
+    id: model.id,
+    label: model.label,
+    description: model.description,
+    isDefault: !!model.isDefault,
+    efforts: (model.thinkingLevels ?? []).map(({ id, label }) => ({
+      value: wireEffort(id),
+      label
+    })),
+    ...(model.defaultThinkingLevel ? { defaultEffort: wireEffort(model.defaultThinkingLevel) } : {})
+  }))
 }

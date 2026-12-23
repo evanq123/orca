@@ -115,7 +115,13 @@ export function agentPickerEntryOptions(
     if (option.id !== 'effort') {
       return [option]
     }
-    const levels = surface === 'chat' ? structuredModelEfforts(live) : live.efforts
+    // Qwen 0.31 accepts minimal in the request settings but its ACP menu starts at low.
+    const levels =
+      surface === 'chat'
+        ? structuredModelEfforts(live).filter(
+            (choice) => entry.agent !== 'qwen-code' || choice.value !== 'minimal'
+          )
+        : live.efforts
     if (!levels.length) {
       return !composer && live.effortsKnown === false ? [option] : []
     }

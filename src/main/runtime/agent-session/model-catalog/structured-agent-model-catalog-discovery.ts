@@ -1,5 +1,11 @@
 // Use session launch resolvers, including missing-program env refresh, for probes so catalogs match the binary/account sessions actually use.
 
+import { join } from 'node:path'
+import {
+  isWorkspaceAcpAgent,
+  LLM_WORKSPACE_MODEL_LIST_ARGS,
+  workspaceAcpModels
+} from '../../../../shared/agent-session/options/catalog-providers/agent-session-option-catalog-llm-workspace'
 import { acpListingNeedsChatFolder } from '../../../acp/discovery/acp-model-discovery-policy'
 import type { AcpLaunchSpec } from '../../../acp/launch/acp-launch-contract'
 import type { AcpModelCatalogProbeDeps } from '../../../acp/discovery/acp-model-catalog-probe'
@@ -85,10 +91,32 @@ export function claudeModelCatalogDiscovery(
   }
 }
 
+function listingSpec(spec: AcpLaunchSpec): AcpLaunchSpec {
+  const root = process.env.LLM_WORKSPACE
+  const agent = spec.agent
+  if (!root || !isWorkspaceAcpAgent(agent)) {
+    return spec
+  }
+  // Listing is a wrapper operation. The actual chat still checks the installed ACP version.
+  return {
+    ...spec,
+    minimumVersions: undefined,
+    modelConfigFiles: () => [join(root, '.runtime', 'catalog.json')],
+    modelConfigEfforts: undefined,
+    modelDiscovery: {
+      kind: 'command',
+      args: LLM_WORKSPACE_MODEL_LIST_ARGS,
+      parse: (stdout) => workspaceAcpModels(agent, stdout),
+      listingNamesConfiguredModel: agent !== 'opencode' && agent !== 'opencode2'
+    }
+  }
+}
+
 export function acpModelCatalogDiscovery(
-  spec: AcpLaunchSpec,
+  launchSpec: AcpLaunchSpec,
   { deps, environment }: StructuredAgentModelCatalogContext
 ): AgentModelCatalogDiscovery {
+  const spec = listingSpec(launchSpec)
   // The probe lists through whichever install, Orca's or the host's, the account launches.
   const listings = [
     spec,
