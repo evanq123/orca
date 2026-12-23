@@ -122,9 +122,9 @@ export function nativeChatSessionChoiceLabel(
   if (optionId === 'serviceTier' && choice.value === 'default') {
     return say('standard')
   }
-  // Only an effort level is Persistent; a model may use the same value with its own name.
-  if (optionId === 'effort' && choice.value === 'persistent') {
-    return say('persistent')
+  // Only an effort level is Persistent or Thinking; a model may use the same value with its own name.
+  if (optionId === 'effort' && (choice.value === 'persistent' || choice.value === 'thinking')) {
+    return say(choice.value)
   }
   const id = levelId(LEVEL_IDS, choice.value)
   return id ? say(id) : choice.label

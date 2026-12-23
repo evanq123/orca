@@ -27,4 +27,17 @@ describe('orderEffortLevels', () => {
     expect(ordered.at(-1)).toBe(fallback)
     expect(ordered.at(-2)).toBe(auto)
   })
+
+  it('orders thinking above low/medium and below xhigh/max', () => {
+    expect(
+      orderEffortLevels([{ value: 'thinking' }, { value: 'medium' }, { value: 'none' }]).map(
+        (choice) => choice.value
+      )
+    ).toEqual(['none', 'medium', 'thinking'])
+    expect(
+      orderEffortLevels([{ value: 'max' }, { value: 'thinking' }, { value: 'low' }]).map(
+        (choice) => choice.value
+      )
+    ).toEqual(['low', 'thinking', 'max'])
+  })
 })

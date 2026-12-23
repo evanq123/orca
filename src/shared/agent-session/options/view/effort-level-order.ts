@@ -5,6 +5,7 @@ const EFFORT_RANK: ReadonlyMap<string, number> = new Map([
   ['low', 2],
   ['medium', 3],
   ['high', 4],
+  ['thinking', 4],
   ['xhigh', 5],
   ['max', 6],
   ['ultra', 7]

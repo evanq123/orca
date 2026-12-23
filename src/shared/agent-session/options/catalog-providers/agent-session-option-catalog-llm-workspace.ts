@@ -1,5 +1,6 @@
 import { agentChoiceCliApply } from '../../../agent-launch/choices/agent-choice-cli-apply'
 import type { AgentSessionModelOption } from '../model-catalog/agent-session-model-option'
+import { parseDshModelTuple } from '../model-catalog/dsh-model-id'
 import type { CommitMessageModel } from '../../../source-control/ai/generation/commit-message-agent-spec'
 import type {
   AgentSessionOptionCatalog,
@@ -13,6 +14,7 @@ export const LLM_WORKSPACE_MODEL_LIST_ARGS = ['--llmctl-models-json'] as const
 
 const EFFORT_LABELS: Record<string, string> = {
   none: 'None',
+  off: 'Off',
   minimal: 'Minimal',
   low: 'Low',
   medium: 'Medium',
@@ -27,16 +29,13 @@ function formatEffortLabel(value: string): string {
 }
 
 function formatContextWindow(tokens: number | undefined): string {
-  if (!tokens || !Number.isFinite(tokens) || tokens <= 0) {
-    return ''
-  }
-  if (tokens >= 1024 * 1024) {
-    return `${(tokens / (1024 * 1024)).toFixed(1).replace(/\.0$/, '')}M ctx`
-  }
-  if (tokens >= 1024) {
-    return `${Math.round(tokens / 1024)}K ctx`
-  }
-  return `${tokens} ctx`
+  return !tokens || !Number.isFinite(tokens) || tokens <= 0
+    ? ''
+    : tokens >= 1024 * 1024
+      ? `${(tokens / (1024 * 1024)).toFixed(1).replace(/\.0$/, '')}M ctx`
+      : tokens >= 1024
+        ? `${Math.round(tokens / 1024)}K ctx`
+        : `${tokens} ctx`
 }
 
 export function isLlmWorkspaceAgent(agent: string): agent is LlmWorkspaceAgent {
@@ -48,10 +47,7 @@ export function createLlmWorkspaceEffortOption(
   effortLevelIds: readonly string[],
   defaultEffort?: string
 ): CatalogOption {
-  const choices = effortLevelIds.map((value) => ({
-    value,
-    label: formatEffortLabel(value)
-  }))
+  const choices = effortLevelIds.map((value) => ({ value, label: formatEffortLabel(value) }))
   const defaultValue =
     defaultEffort && choices.some((choice) => choice.value === defaultEffort)
       ? defaultEffort
@@ -99,10 +95,9 @@ export function createLlmWorkspaceCatalogOptions(args: {
   effortLevelIds: readonly string[]
   defaultEffort?: string
 }): CatalogOption[] {
-  if (args.effortLevelIds.length === 0) {
-    return []
-  }
-  return [createLlmWorkspaceEffortOption(args.agent, args.effortLevelIds, args.defaultEffort)]
+  return args.effortLevelIds.length === 0
+    ? []
+    : [createLlmWorkspaceEffortOption(args.agent, args.effortLevelIds, args.defaultEffort)]
 }
 
 type RawWorkspaceModel = {
@@ -111,34 +106,31 @@ type RawWorkspaceModel = {
   context_window?: unknown
   available?: unknown
   kind?: unknown
-  reasoning?: {
-    default?: unknown
-    options?: Record<string, { description?: unknown } | unknown>
-  }
+  reasoning?: { default?: unknown; options?: Record<string, unknown> }
 }
 
 export function parseLlmWorkspaceModels(stdout: string): CommitMessageModel[] {
-  const trimmed = stdout.trim()
-  if (!trimmed) {
-    return []
-  }
   let parsed: { selected?: unknown; models?: unknown }
   try {
-    parsed = JSON.parse(trimmed) as { selected?: unknown; models?: unknown }
+    parsed = JSON.parse(stdout.trim()) as { selected?: unknown; models?: unknown }
   } catch {
     return []
   }
   const selected = typeof parsed.selected === 'string' ? parsed.selected : ''
   const rawModels = Array.isArray(parsed.models) ? (parsed.models as RawWorkspaceModel[]) : []
-  const models: CommitMessageModel[] = []
-  for (const item of rawModels) {
-    if (!item || typeof item.id !== 'string' || !item.id.trim()) {
-      continue
-    }
-    if (item.available === false || (item.kind !== undefined && item.kind !== 'generation')) {
-      continue
+  return rawModels.flatMap((item): CommitMessageModel[] => {
+    if (
+      !item ||
+      typeof item.id !== 'string' ||
+      !item.id.trim() ||
+      item.available === false ||
+      (item.kind !== undefined && item.kind !== 'generation')
+    ) {
+      return []
     }
     const id = item.id.trim()
+    const label =
+      (typeof item.name === 'string' && item.name.trim()) || parseDshModelTuple(id)?.[1] || id
     const contextWindowTokens =
       typeof item.context_window === 'number' &&
       Number.isFinite(item.context_window) &&
@@ -153,27 +145,31 @@ export function parseLlmWorkspaceModels(stdout: string): CommitMessageModel[] {
       typeof item.reasoning?.default === 'string' && rawOptions.includes(item.reasoning.default)
         ? item.reasoning.default
         : rawOptions[0]
-    const ctxText = formatContextWindow(contextWindowTokens)
-    const effortSummary = rawOptions.length > 0 ? rawOptions.join(', ') : 'default reasoning'
-    const description = [ctxText, effortSummary].filter(Boolean).join(' · ')
-    models.push({
-      id,
-      label: id,
-      ...(description ? { description } : {}),
-      ...(contextWindowTokens ? { contextWindowTokens } : {}),
-      ...(selected && id === selected ? { isDefault: true } : {}),
-      ...(rawOptions.length > 0
-        ? {
-            thinkingLevels: rawOptions.map((level) => ({
-              id: level,
-              label: formatEffortLabel(level)
-            })),
-            ...(defaultThinkingLevel ? { defaultThinkingLevel } : {})
-          }
-        : {})
-    })
-  }
-  return models
+    const description = [
+      formatContextWindow(contextWindowTokens),
+      rawOptions.length > 0 ? rawOptions.join(', ') : 'default reasoning'
+    ]
+      .filter(Boolean)
+      .join(' · ')
+    return [
+      {
+        id,
+        label,
+        ...(description ? { description } : {}),
+        ...(contextWindowTokens ? { contextWindowTokens } : {}),
+        ...(selected && id === selected ? { isDefault: true } : {}),
+        ...(rawOptions.length > 0
+          ? {
+              thinkingLevels: rawOptions.map((level) => ({
+                id: level,
+                label: formatEffortLabel(level)
+              })),
+              ...(defaultThinkingLevel ? { defaultThinkingLevel } : {})
+            }
+          : {})
+      }
+    ]
+  })
 }
 
 function parseLlmWorkspaceCatalogModels(agent: LlmWorkspaceAgent, stdout: string): CatalogModel[] {
@@ -203,54 +199,48 @@ const ALL_WORKSPACE_EFFORTS = [
   'thinking'
 ] as const
 
-export const OPENCLAUDE_SESSION_OPTION_CATALOG: AgentSessionOptionCatalog = {
-  supportsWorkerLaunchPreferences: true,
-  discoveredModelsAreAuthoritative: true,
-  hostListingNamesConfiguredModel: true,
-  models: [],
-  modelApply: {
-    ...agentChoiceCliApply(
-      'openclaude',
-      [{ kind: 'value', names: ['--model'], lift: 'separate-and-long-equals' }],
-      '--model'
-    ),
-    midSession: {
-      kind: 'command',
-      build: (value) => `/router ${String(value)}`,
-      pickerCommand: '/model'
+function workspaceCliCatalog(
+  agent: LlmWorkspaceAgent,
+  modelApply: AgentSessionOptionCatalog['modelApply']
+): AgentSessionOptionCatalog {
+  return {
+    supportsWorkerLaunchPreferences: true,
+    discoveredModelsAreAuthoritative: true,
+    hostListingNamesConfiguredModel: true,
+    models: [],
+    modelApply,
+    unknownModelOptions: [createLlmWorkspaceEffortOption(agent, ALL_WORKSPACE_EFFORTS, 'high')],
+    listModels: {
+      command: `${agent} ${LLM_WORKSPACE_MODEL_LIST_ARGS.join(' ')}`,
+      parse: (stdout) => parseLlmWorkspaceCatalogModels(agent, stdout)
     }
-  },
-  unknownModelOptions: [
-    createLlmWorkspaceEffortOption('openclaude', ALL_WORKSPACE_EFFORTS, 'high')
-  ],
-  listModels: {
-    command: `openclaude ${LLM_WORKSPACE_MODEL_LIST_ARGS.join(' ')}`,
-    parse: (stdout) => parseLlmWorkspaceCatalogModels('openclaude', stdout)
   }
 }
 
-export const OPENCODEX_SESSION_OPTION_CATALOG: AgentSessionOptionCatalog = {
-  supportsWorkerLaunchPreferences: true,
-  discoveredModelsAreAuthoritative: true,
-  hostListingNamesConfiguredModel: true,
-  models: [],
-  modelApply: {
-    ...agentChoiceCliApply(
-      'opencodex',
-      [
-        { kind: 'value', names: ['--model', '-m'], lift: 'separate-and-long-equals' },
-        { kind: 'config', names: ['-c', '--config'], key: 'model', lift: 'codex-bare-string' }
-      ],
-      '--model'
-    ),
-    midSession: { kind: 'agent-picker', command: '/model' }
-  },
-  unknownModelOptions: [createLlmWorkspaceEffortOption('opencodex', ALL_WORKSPACE_EFFORTS, 'high')],
-  listModels: {
-    command: `opencodex ${LLM_WORKSPACE_MODEL_LIST_ARGS.join(' ')}`,
-    parse: (stdout) => parseLlmWorkspaceCatalogModels('opencodex', stdout)
+export const OPENCLAUDE_SESSION_OPTION_CATALOG = workspaceCliCatalog('openclaude', {
+  ...agentChoiceCliApply(
+    'openclaude',
+    [{ kind: 'value', names: ['--model'], lift: 'separate-and-long-equals' }],
+    '--model'
+  ),
+  midSession: {
+    kind: 'command',
+    build: (value) => `/router ${String(value)}`,
+    pickerCommand: '/model'
   }
-}
+})
+
+export const OPENCODEX_SESSION_OPTION_CATALOG = workspaceCliCatalog('opencodex', {
+  ...agentChoiceCliApply(
+    'opencodex',
+    [
+      { kind: 'value', names: ['--model', '-m'], lift: 'separate-and-long-equals' },
+      { kind: 'config', names: ['-c', '--config'], key: 'model', lift: 'codex-bare-string' }
+    ],
+    '--model'
+  ),
+  midSession: { kind: 'agent-picker', command: '/model' }
+})
 
 const workspaceAcpAgents = ['opencode', 'opencode2', 'qwen-code', 'hermes', 'dsh'] as const
 type WorkspaceAcpAgent = (typeof workspaceAcpAgents)[number]
@@ -259,8 +249,16 @@ export function isWorkspaceAcpAgent(agent: string): agent is WorkspaceAcpAgent {
   return workspaceAcpAgents.some((id) => agent === id)
 }
 
+const WORKSPACE_ACP_UNKNOWN_EFFORTS: Record<WorkspaceAcpAgent, readonly string[]> = {
+  dsh: ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
+  'qwen-code': ['none', 'low', 'medium', 'high', 'xhigh', 'max'],
+  opencode: ALL_WORKSPACE_EFFORTS,
+  opencode2: ALL_WORKSPACE_EFFORTS,
+  hermes: ALL_WORKSPACE_EFFORTS
+}
+
 export function workspaceLaunchCatalog(agent: WorkspaceAcpAgent): AgentSessionOptionCatalog {
-  const efforts = [...ALL_WORKSPACE_EFFORTS, 'default', 'off']
+  const efforts = WORKSPACE_ACP_UNKNOWN_EFFORTS[agent]
   return {
     supportsWorkerLaunchPreferences: true,
     discoveredModelsAreAuthoritative: true,
@@ -290,17 +288,19 @@ export function workspaceLaunchCatalog(agent: WorkspaceAcpAgent): AgentSessionOp
   }
 }
 
+const DSH_WIRE_EFFORTS: Record<string, string> = { none: 'off', thinking: 'high' }
+
 // Keep the native ACP identifiers for model switches; display the gateway's effort labels.
 export function workspaceAcpModels(
   agent: WorkspaceAcpAgent | 'codex-api-cli',
   stdout: string
 ): AgentSessionModelOption[] {
-  const wireEffort = (id: string) => {
-    if (agent === 'dsh') {
-      return id === 'none' ? 'off' : id === 'thinking' ? 'high' : id
-    }
-    return agent === 'qwen-code' && id === 'thinking' ? 'default' : id
-  }
+  const wireEffort = (id: string) =>
+    agent === 'dsh'
+      ? (DSH_WIRE_EFFORTS[id] ?? id)
+      : agent === 'qwen-code' && id === 'thinking'
+        ? 'default'
+        : id
   return parseLlmWorkspaceModels(stdout).map((model) => ({
     id: model.id,
     label: model.label,

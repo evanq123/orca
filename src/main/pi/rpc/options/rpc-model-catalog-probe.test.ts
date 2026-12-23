@@ -6,6 +6,7 @@ import { agentSessionAccountHome } from '../../../../shared/agent-session/lifecy
 import type { ProviderProcessLaunch } from '../../../provider-process/provider-process-launch'
 import { PI_RPC_AGENT } from '../../rpc-agent-definition'
 import { createPiModelCatalogProbe } from './rpc-model-catalog-probe'
+import { readPiRpcModelOptions } from './rpc-model-options'
 
 it('re-stamps the Pi catalog when models, settings, or signed-in providers change', async () => {
   const root = await mkdtemp(join(tmpdir(), 'orca-pi-catalog-stamp-'))
@@ -154,4 +155,89 @@ it.each([
   } finally {
     await rm(root, { recursive: true, force: true })
   }
+})
+
+it('projects Pi thinkingLevelMap entries cleanly for local models including off, minimal, xhigh, and max', async () => {
+  const models = await readPiRpcModelOptions({
+    request: async () => ({
+      models: [
+        {
+          provider: 'llm-workspace',
+          id: 'gb300-1/vllm/nemochonk-flash-422b-mxfp4',
+          name: 'gb300-1/vllm/nemochonk-flash-422b-mxfp4',
+          reasoning: true,
+          thinkingLevelMap: {
+            off: null,
+            minimal: null,
+            low: 'low',
+            medium: null,
+            high: 'high',
+            xhigh: null,
+            max: 'max'
+          }
+        },
+        {
+          provider: 'llm-workspace',
+          id: 'gb300-1/vllm/inkling-2-mini',
+          name: 'gb300-1/vllm/inkling-2-mini',
+          reasoning: true,
+          thinkingLevelMap: {
+            off: 'none',
+            minimal: 'minimal',
+            low: 'low',
+            medium: 'medium',
+            high: 'high',
+            xhigh: 'xhigh',
+            max: null
+          }
+        },
+        {
+          provider: 'llm-workspace',
+          id: 'strix/vllm/gemma4-31b',
+          name: 'strix/vllm/gemma4-31b',
+          reasoning: true,
+          thinkingLevelMap: {
+            off: 'none',
+            minimal: null,
+            low: null,
+            medium: null,
+            high: 'thinking',
+            xhigh: null,
+            max: null
+          }
+        },
+        {
+          provider: 'llm-workspace',
+          id: 'strix/vllm/plain-model',
+          name: 'strix/vllm/plain-model',
+          reasoning: false
+        }
+      ]
+    })
+  })
+
+  expect(
+    models.map((m) => ({ id: m.id, label: m.label, efforts: m.efforts.map((e) => e.value) }))
+  ).toEqual([
+    {
+      id: 'llm-workspace/gb300-1/vllm/nemochonk-flash-422b-mxfp4',
+      label: 'gb300-1/vllm/nemochonk-flash-422b-mxfp4',
+      efforts: ['low', 'high', 'max']
+    },
+    {
+      id: 'llm-workspace/gb300-1/vllm/inkling-2-mini',
+      label: 'gb300-1/vllm/inkling-2-mini',
+      efforts: ['off', 'minimal', 'low', 'medium', 'high', 'xhigh']
+    },
+    {
+      id: 'llm-workspace/strix/vllm/gemma4-31b',
+      label: 'strix/vllm/gemma4-31b',
+      efforts: ['off', 'high']
+    },
+    {
+      id: 'llm-workspace/strix/vllm/plain-model',
+      label: 'strix/vllm/plain-model',
+      efforts: []
+    }
+  ])
 })

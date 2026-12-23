@@ -42,11 +42,12 @@ export function unlistedModelLabel(agent: string, modelId: string): string {
   return agent === 'claude' ? withoutClaudeVendor(label) : label
 }
 
-/** Names a saved Claude model the agent did not list; other agents' and custom ids stay literal. */
+/** Names a saved Claude or DSH model the agent did not list; other agents' and custom ids stay literal. */
 export function savedModelLabel(agent: string, modelId: string): string {
-  return optionCatalogAgent(agent) === 'claude' && claudeVersionedFamily(modelId)
-    ? unlistedModelLabel('claude', modelId)
-    : modelId
+  if (optionCatalogAgent(agent) === 'claude' && claudeVersionedFamily(modelId)) {
+    return unlistedModelLabel('claude', modelId)
+  }
+  return agent === 'dsh' ? (parseDshModelTuple(modelId)?.[1] ?? modelId) : modelId
 }
 
 /** Drops a leading `Claude ` vendor only before a model name: version-first legacy names keep it (`Claude 3.5 Sonnet`, not `3.5 Sonnet`). */

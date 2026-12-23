@@ -8,7 +8,9 @@ describe('savedModelLabel', () => {
     ['claude-agent-teams', 'claude-opus-5-5', 'Opus 5.5'],
     ['claude', 'gateway-a/claude-opus-5-5', 'gateway-a/claude-opus-5-5'],
     ['claude', 'private-deploy-01', 'private-deploy-01'],
-    ['codex', 'claude-opus-5-5', 'claude-opus-5-5']
+    ['codex', 'claude-opus-5-5', 'claude-opus-5-5'],
+    ['dsh', '["llm","maxq/vllm/qwen4-35b-a3b-fp8"]', 'maxq/vllm/qwen4-35b-a3b-fp8'],
+    ['dsh', 'maxq/vllm/qwen4-35b-a3b-fp8', 'maxq/vllm/qwen4-35b-a3b-fp8']
   ])('%s names %s as %s', (agent, model, label) => {
     expect(savedModelLabel(agent, model)).toBe(label)
   })
