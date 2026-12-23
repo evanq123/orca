@@ -98,6 +98,7 @@ export const ZOD_FREE_WORKER_ENTRY_NAMES = [
   'parcel-watcher-process-entry',
   'wsl-transcript-fs-process-entry',
   'stt-worker',
+  'gemini-subscriber-entry',
   'warp-theme-parser-worker'
 ] as const
 

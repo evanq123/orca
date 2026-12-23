@@ -23,14 +23,20 @@ const CRITICAL_PERCENTAGE = 90
 
 /** What a ring draws: its fill clamped to 0-100, the red state, and the token counts as shown. */
 export function contextUsageRingReadout(usage: NativeChatContextUsageSummary): {
+  percentage: number
   filled: number
   critical: boolean
   /** Null when the provider states only a percentage. */
   tokens: { used: string; window: string } | null
 } {
+  const precise =
+    usage.estimated && usage.usedTokens !== null && usage.windowTokens
+      ? (100 * usage.usedTokens) / usage.windowTokens
+      : usage.percentage
   return {
-    filled: Math.min(Math.max(usage.percentage, 0), 100),
-    critical: usage.percentage >= CRITICAL_PERCENTAGE,
+    percentage: precise,
+    filled: Math.min(Math.max(precise, 0), 100),
+    critical: precise >= CRITICAL_PERCENTAGE,
     tokens:
       usage.usedTokens === null || usage.windowTokens === null
         ? null

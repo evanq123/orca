@@ -1,3 +1,4 @@
+import { TurnInferenceSchema } from './turn-inference-schema'
 // Validate replayed JSON deeply before unguarded reducers/renderers read it; malformed rows fail load without deletion.
 // Extend with keys, open-union tags or a new row v; never tighten existing types/bounds/closed sets.
 // Unknown keys and string vocabularies survive; unknown bodies/blocks/goals/subjects remain undrawn and writable.
@@ -160,6 +161,7 @@ const MessageMetadata = MessageBody.omit({ blocks: true })
 
 /** A turn's lifecycle, as the turn item and the legacy status row both carry it. */
 const TurnLifecycleFields = {
+  inference: TurnInferenceSchema.optional(),
   turnId: z.string(),
   state: z.string().min(1),
   // Keep newer verdicts readable; readAgentJournalTurnOutcome maps unplaceable ones to unknown.

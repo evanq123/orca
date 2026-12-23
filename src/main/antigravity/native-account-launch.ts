@@ -1,17 +1,11 @@
 import { UNNAMED_LOGIN } from './agy-login-key'
-import { credentialFileExists } from '../credentials/credential-file-io'
 import { recognizeAgentProcessFromCommandLine } from '../../shared/agent-status/process/agent-process-recognition'
 import type { AntigravityTerminalAccountNotice } from '../../shared/agent-session/lifecycle/agent-session-resume'
 import { envSelectsAgyAdcAuth, envValue } from './antigravity-chat-credential'
-import { getAntigravityAccountService, getAntigravityAccountVaultPath } from './native-account-host'
 import { AntigravityLaunchRestoreError } from './native-account-login-view'
 import { AGY_HOST_SELECTION, type AgyPreparedLogin } from './agy-account-selection'
-import {
-  AgyForeignCredentialAuthority,
-  agyLaunchIsForeign,
-  assertHostCredentialAuthority
-} from './agy-launch-credential-authority'
-import { agyTerminalIsForeign, noteAgyTerminalAuthority } from './agy-terminal-authority'
+import { AgyForeignCredentialAuthority } from './agy-launch-credential-authority'
+import { noteAgyTerminalAuthority } from './agy-terminal-authority'
 
 function deleteEnvKeys(
   env: NodeJS.ProcessEnv,
@@ -96,25 +90,8 @@ export async function prepareAntigravityAccountForLaunch(args: {
     notePane()
     return undefined
   }
-  const path = getAntigravityAccountVaultPath()
-  if (!(await credentialFileExists(path))) {
-    notePane()
-    return ''
-  }
-  const service = await getAntigravityAccountService({ runtime: 'host' })
-  if (!(await service.readSelection()).selectedAccountId) {
-    notePane()
-    return ''
-  }
-  if (!args.authorityVerified) {
-    await assertHostCredentialAuthority(env, { envToDelete: args.envToDelete ?? [] })
-  }
-  const prepared = await service.prepareForLaunch({
-    mayPrompt: args.mayPrompt ?? true,
-    quiet: args.quiet === true
-  })
   notePane()
-  return prepared
+  return undefined
 }
 
 /** Where a launch left agy's login: on the selected account, else on `holder`, the account fresh
@@ -148,12 +125,11 @@ export function agyLoginAfterFailure(
   return agyPreparedLogin(selected, agyLoginHolderAfter(error), reason)
 }
 
-/** A chat, terminal, or listing puts the selected account back when that's safe and raises no
- *  keychain dialog, else starts on agy's current login; either way it says which account that is. */
+// Compatibility with legacy launch callers. The CLI owns the active login.
 export async function restoreSelectedAntigravityAccount(
-  env: NodeJS.ProcessEnv,
-  envToDelete?: readonly string[],
-  options?: {
+  _env: NodeJS.ProcessEnv,
+  _envToDelete?: readonly string[],
+  _options?: {
     envIsComplete?: boolean
     source?: 'chat' | 'terminal'
     skipNotePane?: boolean
@@ -163,48 +139,9 @@ export async function restoreSelectedAntigravityAccount(
     explicitCommand?: boolean
   }
 ): Promise<AgyPreparedLogin | { foreign: true }> {
-  if (!options?.authorityVerified) {
-    const launchEnv = mergeLaunchEnv({ env, envIsComplete: options?.envIsComplete, envToDelete })
-    // Decided first: whether saved accounts name this launch's login at all.
-    // agy with AGY_ADC_AUTH uses gcloud credentials and ignores the host Google login.
-    if (
-      envSelectsAgyAdcAuth(launchEnv) ||
-      (await agyLaunchIsForeign(launchEnv, {
-        envToDelete,
-        command: options?.command,
-        prefixArgs: options?.prefixArgs,
-        explicitCommand: options?.explicitCommand
-      }))
-    ) {
-      return { foreign: true }
-    }
-  }
-  const selectedAtStart = AGY_HOST_SELECTION.current()
-  let login: AgyPreparedLogin | { foreign: true }
-  try {
-    const found = await prepareAntigravityAccountForLaunch({
-      launchAgent: 'antigravity',
-      env: { ...env },
-      ...(options?.envIsComplete ? { envIsComplete: true } : {}),
-      ...(envToDelete?.length ? { envToDelete } : {}),
-      ...(options?.skipNotePane ? { skipNotePane: true } : {}),
-      authorityVerified: true,
-      mayPrompt: false
-    })
-    const key = found ?? AGY_HOST_SELECTION.current() ?? ''
-    login = { key, target: key }
-  } catch (error) {
-    console.warn(`[antigravity] ${options?.source ?? 'chat'} starts on agy's current login:`, error)
-    login = agyLoginAfterFailure(selectedAtStart ?? AGY_HOST_SELECTION.current() ?? '', error)
-  }
-  if (!('foreign' in login)) {
-    AGY_HOST_SELECTION.prepared(login)
-  }
-  return login
+  return { key: '', target: '' }
 }
 
-/** Terminal launch path: records pane authority and restores the selected account on a best-effort
- *  basis, matching chats so account state never aborts terminal spawn. */
 export async function prepareAntigravityAccountForTerminalLaunch(args: {
   launchAgent?: string
   command?: string
@@ -235,26 +172,9 @@ export async function prepareAntigravityAccountForTerminalLaunch(args: {
   if (envSelectsAgyAdcAuth(launchEnv)) {
     return { foreign: true }
   }
-  // Skip waiting on foreign-authority probes and vault selection when no saved vault exists.
-  if (!(await credentialFileExists(getAntigravityAccountVaultPath()))) {
-    return undefined
-  }
-  if (
-    await (paneKey
-      ? agyTerminalIsForeign(paneKey)
-      : agyLaunchIsForeign(launchEnv, { envToDelete: args.envToDelete }))
-  ) {
-    return { foreign: true }
-  }
-  return restoreSelectedAntigravityAccount(args.env ?? {}, args.envToDelete, {
-    envIsComplete: args.envIsComplete,
-    source: 'terminal',
-    skipNotePane: true,
-    authorityVerified: true
-  })
+  return undefined
 }
 
-/** Notice payload when a terminal agy launch fell back to agy's current login. */
 export function antigravityTerminalAccountNotice(
   login: AgyPreparedLogin | { foreign: true } | undefined
 ): AntigravityTerminalAccountNotice | undefined {
@@ -296,20 +216,3 @@ export async function prepareAntigravityAccountForSpawnOptions(args: {
   }
   return antigravityTerminalAccountNotice(prepared)
 }
-
-// The last agy Orca started on a previous account may have written its login back as it ran.
-AGY_HOST_SELECTION.onOldLoginsGone(() => {
-  void prepareAntigravityAccountForLaunch({
-    launchAgent: 'antigravity',
-    envToDelete: ['AGY_ADC_AUTH'],
-    mayPrompt: false,
-    quiet: true
-  }).then(
-    (found) => {
-      if (typeof found === 'string') {
-        AGY_HOST_SELECTION.prepared({ key: found, target: found })
-      }
-    },
-    (error: unknown) => console.warn("[antigravity] the selected account wasn't put back:", error)
-  )
-})

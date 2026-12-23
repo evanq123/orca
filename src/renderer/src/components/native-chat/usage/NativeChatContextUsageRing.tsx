@@ -150,8 +150,9 @@ export function NativeChatContextUsageRing({
   usage: NativeChatContextUsageSummary
 }): React.JSX.Element {
   const t = useTranslate()
-  const { filled, critical, tokens } = contextUsageRingReadout(usage)
-  const percent = String(Math.round(usage.percentage * 10) / 10)
+  const { filled, critical, tokens, percentage } = contextUsageRingReadout(usage)
+  const percent =
+    percentage > 0 && percentage < 0.1 ? '<0.1' : String(Math.round(percentage * 10) / 10)
   const label = tokens
     ? t(
         'components.native-chat.contextUsage.label',
@@ -187,7 +188,7 @@ export function NativeChatContextUsageRing({
             type="button"
             aria-label={label}
             aria-expanded={open}
-            data-native-chat-context-usage={usage.percentage}
+            data-native-chat-context-usage={percentage}
             data-native-chat-context-usage-estimated={usage.estimated ? 'true' : undefined}
             className={cn(
               'flex size-7 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11',
@@ -224,7 +225,7 @@ export function NativeChatContextUsageRing({
                 fill="none"
                 stroke="currentColor"
                 strokeWidth={RING_STROKE}
-                strokeLinecap="round"
+                strokeLinecap={filled > 0 ? 'round' : 'butt'}
                 strokeDasharray={RING_CIRCUMFERENCE}
                 strokeDashoffset={RING_CIRCUMFERENCE * (1 - filled / 100)}
               />

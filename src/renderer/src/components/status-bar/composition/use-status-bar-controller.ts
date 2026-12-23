@@ -1,3 +1,4 @@
+import { useGeminiBudget, visibleBudget, withLocalBudget } from '../usage/GeminiBudgetStatus'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { useEffect, useRef, useState } from 'react'
 import { useFloatingWorkspaceShortcutLabel } from '@/lib/keyboard/with-shortcut-hint'
@@ -44,6 +45,7 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
   const ownerUsage = useOwnerUsageRateLimits(localRateLimits, usageMachine.pickedHostId)
   const { rateLimits, remoteOwner, refreshRemote } = ownerUsage
   const remoteOwned = remoteOwner !== null
+  const snapshot = useGeminiBudget(!remoteOwned, localRateLimits.antigravity?.updatedAt)
   const settings = useAppStoreKey('settings')
   const refreshRateLimits = appStoreActions.refreshRateLimits
   const refreshProviderUsage = appStoreActions.refreshProviderUsage
@@ -117,10 +119,11 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
   const visibleCodex = getVisibleUsageProvider('codex', rateLimits.codex, usageSettings)
   const visibleGemini = getVisibleUsageProvider('gemini', rateLimits.gemini, usageSettings)
   const visibleKimi = getVisibleUsageProvider('kimi', rateLimits.kimi, usageSettings)
-  const visibleAntigravity = getVisibleUsageProvider(
-    'antigravity',
-    rateLimits.antigravity,
-    usageSettings
+  const visibleAntigravity = withLocalBudget(
+    getVisibleUsageProvider('antigravity', rateLimits.antigravity, usageSettings),
+    snapshot?.connection,
+    rateLimits.antigravityTarget?.runtime,
+    settings?.antigravityChatAuth?.method
   )
   const visibleGrok = getVisibleUsageProvider('grok', rateLimits.grok, usageSettings)
   const visibleZcode = getVisibleUsageProvider('zcode', rateLimits.zcode, usageSettings)
@@ -136,9 +139,10 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
   const showCodex = showCliProvider('codex', visibleCodex)
   const showGemini = showCliProvider('gemini', visibleGemini)
   const showKimi = showCliProvider('kimi', visibleKimi)
+  const agyEnabled = statusBarItems.includes('antigravity')
   const showAntigravity =
     visibleAntigravity !== null &&
-    statusBarItems.includes('antigravity') &&
+    agyEnabled &&
     isAntigravityStatusBarItemAvailable(
       detectedAgentIds,
       visibleAntigravity,
@@ -182,10 +186,11 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
       credentialUsage('mistral-vibe', rateLimits.mistralVibe)
     ].filter((p): p is ProviderRateLimits => p !== null)
   )
-  const hasVisibleUsageMeters = rosterProviders.length > 0
+  const geminiBudget = visibleBudget(snapshot, agyEnabled, visibleAntigravity)
+  const hasVisibleUsageMeters = rosterProviders.length > 0 || Boolean(geminiBudget)
   const usageSurface = usageAreaSurface({
     pickedMachine: usageMachine.pickedHostId,
-    empty: isUsageEmptyState(rateLimits, usageSettings),
+    empty: !geminiBudget && isUsageEmptyState(rateLimits, usageSettings),
     hasMeters: hasVisibleUsageMeters
   })
   const anyVisible = hasVisibleUsageMeters || showResourceUsage
@@ -273,6 +278,7 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
     handleUsageDetails,
     handleUsageMenuOpenChange,
     hasVisibleUsageMeters,
+    geminiBudget,
     isEmptyUsageState: usageSurface === 'empty',
     isProviderRefreshing,
     isRefreshing,

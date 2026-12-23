@@ -1,3 +1,4 @@
+import { scrubAgyOrcaHomeEnvironment } from './antigravity-agy-orca-home-environment'
 // Initialize agy from a disposable folder, to ask what it can serve without starting a chat.
 
 import { agyDiscoveryFolder, agyDiscoveryHomeArgs } from './agy-discovery-home'
@@ -47,6 +48,9 @@ async function initializeFromDisposableFolder(
   home: ProbeHome,
   check: InitializeCheck
 ): Promise<InitializeOutcome> {
+  const env = { ...launch.env }
+  const envToDelete = [...launch.envToDelete, ...scrubAgyOrcaHomeEnvironment(env, process.env)]
+  launch = { ...launch, env, envToDelete }
   const folder = await agyDiscoveryFolder(home.stateDirectory)
   let connection: AcpAgentConnection | undefined
   const outcome: InitializeOutcome = { initialized: null, failed: false, failure: null }

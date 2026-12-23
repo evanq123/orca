@@ -7,12 +7,7 @@
 import { open, realpath as realpathAsync } from 'node:fs/promises'
 import { isAbsolute, posix, win32 } from 'node:path'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
-import {
-  antigravityUsesFileStoreAsync,
-  forcesAntigravityFileStore
-} from './native-file-credentials'
 import { envValue } from './antigravity-chat-credential'
-import { antigravityUnifiedLoginEnabled } from './native-credential-slot'
 
 /** A launch reads agy's login from another home or credential store than the host's own. */
 export class AgyForeignCredentialAuthority extends Error {
@@ -147,7 +142,6 @@ export async function agyLaunchIsForeign(
     platform = process.platform,
     hostEnv = process.env,
     hostHome = () => getAppEnvironment().getPath('home'),
-    usesFileStore = (targetEnv) => antigravityUsesFileStoreAsync(targetEnv, platform),
     realpath = realpathAsync
   }: HostCredentialAuthority = {}
 ): Promise<boolean> {
@@ -167,16 +161,8 @@ export async function agyLaunchIsForeign(
   if (home && !(await sameHome(home, hostHome(), platform, realpath))) {
     return true
   }
-  const [fileStore, hostFileStore] = await Promise.all([usesFileStore(env), usesFileStore(hostEnv)])
-  if (
-    fileStore !== hostFileStore ||
-    antigravityUnifiedLoginEnabled(env, platform) !==
-      antigravityUnifiedLoginEnabled(hostEnv, platform)
-  ) {
-    return true
-  }
-  // Both on the keyring: another session bus is another Secret Service, holding another login.
-  return platform === 'linux' && !fileStore && !sameBuses(env, hostEnv)
+  // agy owns its storage selection. Never inspect keyring markers or login files here.
+  return platform === 'linux' && !sameBuses(env, hostEnv)
 }
 
 /** Throws `AgyForeignCredentialAuthority` unless a launch with `env` reads the host's own login. */
@@ -201,10 +187,6 @@ export function agySharesHostCredentialInputs(
       : getAppEnvironment().getPath('home')
   return (
     homePath === vaultHome &&
-    forcesAntigravityFileStore(env, platform) ===
-      forcesAntigravityFileStore(process.env, platform) &&
-    antigravityUnifiedLoginEnabled(env, platform) ===
-      antigravityUnifiedLoginEnabled(process.env, platform) &&
     (platform !== 'linux' ||
       (env.DBUS_SESSION_BUS_ADDRESS === process.env.DBUS_SESSION_BUS_ADDRESS &&
         env.XDG_RUNTIME_DIR === process.env.XDG_RUNTIME_DIR))

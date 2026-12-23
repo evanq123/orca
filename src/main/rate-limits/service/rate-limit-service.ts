@@ -286,6 +286,9 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
     this.readingsStore?.stop()
   }
 
+  googleQuotaTarget() {
+    return this.isProviderUsageEnabled('antigravity') ? this.antigravityFetchTarget : null
+  }
   async getState(): Promise<RateLimitState> {
     return (await this.getStateForAccountStream()).rateLimits
   }

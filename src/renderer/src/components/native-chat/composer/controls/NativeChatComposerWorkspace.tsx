@@ -15,10 +15,12 @@ import {
   createNativeChatComposerWorkspaceSelector,
   type NativeChatComposerWorkspaceTarget
 } from './native-chat-composer-workspace'
+import type { TurnInference } from '../../../../../../shared/agent-session/journal/agent-journal-turn-lifecycle'
 import { NativeChatComposerBranchPicker } from './NativeChatComposerBranchPicker'
 import { NativeChatSlackMirrorItem } from '../../slack-mirror/NativeChatSlackMirrorItem'
 import { NativeChatCodexAuthChip } from '../../codex-auth/NativeChatCodexAuthChip'
 import { NativeChatAntigravityAuthChip } from '../../antigravity-auth/NativeChatAntigravityAuthChip'
+import { NativeChatInference } from '../../usage/NativeChatInference'
 
 // Trim to cap height so flex centering aligns glyphs with icons; clip x only to keep descenders.
 const FOOTER_TEXT =
@@ -29,13 +31,15 @@ export function NativeChatComposerWorkspace({
   structuredTransport,
   pendingCreationId,
   codex,
-  isWorking = false
+  isWorking = false,
+  inference
 }: {
   terminalTabId: string
   pendingCreationId?: string
   structuredTransport?: NativeChatComposerWorkspaceTarget
   codex?: boolean
   isWorking?: boolean
+  inference?: TurnInference
 }): React.JSX.Element {
   const t = useTranslate()
   const { worktreeId, runtimeEnvironmentId } = structuredTransport ?? {}
@@ -125,7 +129,13 @@ export function NativeChatComposerWorkspace({
     ) : null
 
   return (
-    <div className="@container mt-1 flex h-5.5 shrink-0 min-w-0 items-center gap-1.5 px-3 text-2xs text-chat-foreground-faint">
+    <div
+      className={
+        inference
+          ? '@container mt-1 flex min-h-5.5 shrink-0 min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 px-3 text-2xs text-chat-foreground-faint @2xl:flex-nowrap'
+          : '@container mt-1 flex h-5.5 shrink-0 min-w-0 items-center gap-1.5 px-3 text-2xs text-chat-foreground-faint'
+      }
+    >
       {hostId && (
         <span
           className={
@@ -184,7 +194,13 @@ export function NativeChatComposerWorkspace({
       </span>
       <NativeChatSlackMirrorItem />
       {identity && (
-        <div className="flex min-w-[min(100%,calc(var(--spacing)*18))] flex-1 items-center">
+        <div
+          className={
+            inference
+              ? 'flex min-w-[min(100%,calc(var(--spacing)*18))] flex-1 items-center @2xl:max-w-48 @2xl:flex-initial'
+              : 'flex min-w-[min(100%,calc(var(--spacing)*18))] flex-1 items-center'
+          }
+        >
           {identity.kind === 'branch' &&
           rowWorktreeId &&
           repoId &&
@@ -206,6 +222,13 @@ export function NativeChatComposerWorkspace({
             copyIdentityButton
           )}
         </div>
+      )}
+      {inference && (
+        <NativeChatInference
+          metrics={inference}
+          inline
+          className="order-last basis-full @2xl:order-none @2xl:basis-auto @2xl:shrink @2xl:flex-nowrap @2xl:overflow-hidden @2xl:pl-1.5"
+        />
       )}
       <span className="ml-auto flex min-w-0 shrink items-center empty:hidden">
         {codex && parsedHost && parsedHost.kind !== 'ssh' ? (

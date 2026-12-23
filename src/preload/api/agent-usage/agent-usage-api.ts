@@ -1,3 +1,4 @@
+import type { BudgetBridge } from '../../../shared/agent-usage/gemini-budget'
 import type { AccountUsageUpdate } from '../../../shared/agent-usage/rate-limits/rate-limit-usage-updates'
 import type { UsageReadingsSnapshot } from '../../../shared/agent-usage/rate-limits/usage-readings-types'
 import type {
@@ -72,7 +73,7 @@ export type OpenCodeUsageApi = UsageProviderApi<OpenCodeUsageSnapshot, OpenCodeU
 
 export type MuseUsageApi = UsageProviderApi<MuseUsageSnapshot, MuseUsageBreakdownKind>
 
-export type RateLimitsApi = {
+export type RateLimitsApi = BudgetBridge & {
   get: () => Promise<RateLimitState>
   getReadings?: (hostId?: string) => Promise<UsageReadingsSnapshot>
   refresh: (displayedAccounts?: readonly RuntimeTargetUsageProvider[]) => Promise<RateLimitState>

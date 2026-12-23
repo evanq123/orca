@@ -1,3 +1,4 @@
+import { AcpInference } from './acp-inference'
 import { BoundedMap } from '../../../shared/collections/bounded-map'
 import type { ProviderTimelineEvent } from '../../native-chat/agent-session-timeline/provider-timeline-event'
 import {
@@ -7,7 +8,7 @@ import {
 } from '../protocol/acp-session-events'
 import { AcpContextTimeline } from './acp-context-usage'
 import { AcpThreadGoalTimeline } from './acp-thread-goal-timeline'
-import { AcpBackgroundTaskTimeline, type AcpLocalPidProbe } from './acp-background-task-timeline'
+import { AcpBackgroundTaskTimeline } from './acp-background-task-timeline'
 import { AcpIdleWork } from './acp-idle-work'
 import { AcpAgentTurns } from './acp-agent-turns'
 import { GENERIC_ACP_DIALECT } from '../acp-dialects/acp-dialect'
@@ -30,21 +31,10 @@ import { AcpTimelineOwnership } from './acp-timeline-ownership'
 import type { PromptResponse, SessionUpdate } from '../generated/acp-protocol.generated'
 import { AcpTurnFailures } from './acp-turn-failures'
 import { acpAuthenticationRequired, acpPromptErrorDetail } from '../turns/acp-prompt-failure'
-import type { AcpTextDrop } from './acp-turn-messages'
+import type { AcpTimelineTranslatorOptions } from './acp-timeline-options'
+export type { AcpTimelineTranslatorOptions } from './acp-timeline-options'
 import type { PendingAcpFailureNotice } from './acp-provisional-failure-notices'
 import type { NativeChatSubagentState } from '../../../shared/native-chat/native-chat-types'
-
-export type AcpTimelineTranslatorOptions = {
-  sessionId: string
-  dialect?: AcpDialect
-  agentName?: string
-  onTextDropped?: (drop: AcpTextDrop) => void
-  /** Number every turn's messages: a relayed agent's rows outlive the acquisition, and its
-   *  replay rewrites the rows it saved. */
-  numbersMessages?: boolean
-  /** Present only when the provider child shares this OS PID namespace. */
-  probeLocalPid?: AcpLocalPidProbe
-}
 
 /** Consume frames once; callers retry returned events. State lasts only for this provider child. */
 export class AcpTimelineTranslator {
@@ -52,6 +42,7 @@ export class AcpTimelineTranslator {
   readonly injectsPromptIdentity: boolean
   private readonly dialect: AcpDialect
   private readonly prompts: AcpPromptTurns
+  private readonly inference?: AcpInference
   readonly backgroundTasks: AcpBackgroundTaskTimeline
   /** Drained by the lane in journal order. */
   readonly subagents = new AcpSubagents()
@@ -74,6 +65,7 @@ export class AcpTimelineTranslator {
     this.dialect = options.dialect ?? GENERIC_ACP_DIALECT
     this.ownership = new AcpTimelineOwnership(this.dialect)
     this.providerSessionId = options.sessionId
+    this.inference = AcpInference.forAgent(options.agent)
     this.injectsPromptIdentity = this.dialect.injectedPromptIdentity === true
     const { sessionId, agentName } = options
     const activeTurn = () => this.prompts.current?.turn ?? this.activeTurn
@@ -118,6 +110,7 @@ export class AcpTimelineTranslator {
       throw new Error('ACP prompt overlaps a prompt or load')
     }
     const prompt = this.prompts.open(clientMessageId, at, open[0], open[1])
+    this.inference?.start(prompt.promptId, at, open[1])
     this.backgroundTasks.touchWakePinned(at)
     this.ownership.messages.opened(prompt.promptId, this.options.numbersMessages === true, open[2])
     this.agentTurns.resume()
@@ -140,13 +133,15 @@ export class AcpTimelineTranslator {
 
   promptResult(
     clientMessageId: string,
-    { stopReason, _meta }: PromptResponse,
+    response: PromptResponse,
     at: number,
     cancel?: AcpPromptCancel,
     nextTurn?: string
   ): ProviderTimelineEvent[] {
+    const { stopReason, _meta } = response
     const hookBlock = this.dialect.hookBlock?.(_meta)
     const end = this.finishPrompt(clientMessageId, { stopReason, at, hookBlock, cancel, nextTurn })
+    this.inference?.finish(end, response)
     return [...end, ...this.context.promptResult(_meta, at, this.dialect, this.providerSessionId)]
   }
 
@@ -244,6 +239,7 @@ export class AcpTimelineTranslator {
       return []
     }
     const join = { thread: this.options.sessionId, ...(turn === undefined ? {} : { turn }) }
+    this.inference?.observe(turn, update, at)
     const events = turn && opens ? this.start(turn, extension?.at ?? at, operation) : []
     this.agentTurns.commitWake(turn, events.length > 0)
     this.ownership.messages.observe(owner.turn, update)

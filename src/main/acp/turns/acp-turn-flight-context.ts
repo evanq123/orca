@@ -1,3 +1,4 @@
+import type { AcpTurnFlight } from './acp-structured-turn-flight'
 import type { AcpPromptCancel } from '../acp-dialects/acp-dialect'
 import type { PromptResponse } from '../generated/acp-protocol.generated'
 import { adoptSavedAcpPromptTurn } from '../journal/acp-saved-prompt-turn'
@@ -78,6 +79,9 @@ export function settleAcpAnsweredPrompt(
       ? lane.translator.promptResult(clientMessageId, result, now(), cancel, nextTurn)
       : lane.translator.promptResult(clientMessageId, result, now(), cancel)
   )
+  if (!cancel && !send.adopted && result.stopReason === 'end_turn') {
+    ctx.deps.recordApiTurn?.(clientMessageId, now(), result.usage)
+  }
   ctx.sink.accept(clientMessageId)
   // Only an answered prompt proves its turn ended; a failed one may leave the agent's turn running.
   withdrawPromptRequests(clientMessageId)
@@ -151,4 +155,17 @@ export function requestAcpSteerCancel(
     reason,
     () => !ctx.isEnded() && flight.active?.send === send && ctx.holdsSteers()
   )
+}
+
+export function bindAcpFlightObservers(deps: AcpStructuredTurnsDeps, flight: AcpTurnFlight) {
+  if (deps.dialect?.promptSteers) {
+    deps.lane.translator.beforeUpdate = (update) => {
+      flight.observe(update, false)
+      const send = flight.active?.send
+      if (deps.recordApiTurn && update && send && !send.adopted) {
+        deps.recordApiTurn.update(send.clientMessageId, update)
+      }
+    }
+    deps.lane.translator.beforeRequest = (request) => flight.observe(request)
+  }
 }

@@ -1,3 +1,4 @@
+import { NativeChatInference } from '../../usage/NativeChatInference'
 import { memo, useMemo, type ComponentProps } from 'react'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { NativeChatComposerProps } from '../native-chat-composer-types'
@@ -12,12 +13,14 @@ export function useWorkspaceProps(
   isWorking: boolean,
   agent: NativeChatComposerProps['agent']
 ): WorkspaceProps {
+  const inference = transport?.inference
   const structured = transport !== undefined
   const codex = structured && (transport.harnessSwitch?.pendingSwitch?.agent ?? agent) === 'codex'
   const { worktreeId, runtimeEnvironmentId, pendingCreationId } = transport ?? {}
   return useMemo(
     () => ({
       terminalTabId,
+      inference,
       codex,
       isWorking,
       structuredTransport: structured
@@ -29,6 +32,7 @@ export function useWorkspaceProps(
       codex,
       isWorking,
       structured,
+      inference,
       worktreeId,
       runtimeEnvironmentId,
       pendingCreationId
@@ -36,12 +40,16 @@ export function useWorkspaceProps(
   )
 }
 
-export const NativeChatComposerDetails = memo(function NativeChatComposerDetails(
-  props: WorkspaceProps
-): React.JSX.Element | null {
+export const NativeChatComposerDetails = memo(function NativeChatComposerDetails({
+  inference,
+  ...props
+}: WorkspaceProps): React.JSX.Element | null {
   const shown = useAppStoreKey(
     'settings',
     (settings) => settings?.nativeChatComposerDetails === true
   )
-  return shown ? <NativeChatComposerWorkspace {...props} /> : null
+  if (shown) {
+    return <NativeChatComposerWorkspace {...props} inference={inference} />
+  }
+  return inference ? <NativeChatInference metrics={inference} /> : null
 })

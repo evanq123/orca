@@ -1,3 +1,4 @@
+import { scrubAgyOrcaHomeEnvironment } from '../../../../antigravity/antigravity-agy-orca-home-environment'
 import { isAbsolute } from 'node:path'
 import type { OrcaRuntimeService } from '../../../orca-runtime'
 import { getAntigravityAccountService } from '../../../../antigravity/native-account-host'
@@ -24,7 +25,7 @@ type SignInSelectionSlot = {
 export function createAgySignInHost(
   runtime: OrcaRuntimeService,
   selection: SignInSelectionSlot,
-  intent?: string,
+  _intent?: string,
   profile?: AntigravityChatSignInHost['profile']
 ): AntigravityChatSignInHost {
   const launchSignature = () =>
@@ -55,10 +56,11 @@ export function createAgySignInHost(
         throw new Error('agy is not installed on this host. Install it, then sign in again.')
       }
       const env = agyGoogleSignInEnv(input.env, input.envToDelete)
-      // A login agy keeps elsewhere (another home, store or slot) would be saved as the host's own.
-      if (!profile && intent === 'changeAccount') {
-        await assertHostCredentialAuthority(env, input)
+      if (profile) {
+        throw new Error('Sign in on the host using agy.')
       }
+      scrubAgyOrcaHomeEnvironment(env, {})
+      await assertHostCredentialAuthority(env, input)
       // agy is a Go CLI that ignores OS system proxies (e.g. Windows WinINET); forward Settings or OS proxy env.
       const { env: signInEnv, proxyFallbackReason } = await resolveAgySignInProxyEnv(
         env,

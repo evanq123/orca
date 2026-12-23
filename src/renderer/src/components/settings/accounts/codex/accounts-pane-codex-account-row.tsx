@@ -5,7 +5,6 @@ import {
   openAiBillingDetails
 } from '../../../status-bar/usage/usage-chip-title'
 import { LogIn } from 'lucide-react'
-import { LoadingSpinner } from '../../../ui/LoadingSpinner'
 import type { CodexRateLimitAccountsState } from '../../../../../../shared/agent-accounts/managed-account-types'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
@@ -26,7 +25,7 @@ import {
 } from '../scope/accounts-pane-runtime'
 import { renameTargetFor, type AccountsPaneSectionModel } from '../accounts-pane-types'
 import { getManagedAccountPrimaryLabel } from '../../../../../../shared/agent-accounts/managed-account-display-names'
-import { Button } from '../../../ui/button'
+import { AccountRowActionButton } from '../provider-account-list'
 import { AccountNameInlineEdit } from '../account-name-inline-edit'
 import { AccountRowMoreMenu } from '../account-row-more-menu'
 import { AccountCard, AccountCardTag } from '../account-card'
@@ -221,7 +220,7 @@ export function renderCodexAccountRow(
         )
       }
       orderHandle={orderHandle}
-      stackActions={rowNeedsSignIn}
+      iconSwitch
       label={identity}
       selecting={codexAction === `select:${account.id}`}
       tags={
@@ -286,24 +285,17 @@ export function renderCodexAccountRow(
       actions={
         <>
           {rowNeedsSignIn ? (
-            <Button
-              type="button"
-              size="toolbar"
-              variant="outline"
-              aria-label={`${signInAgainLabel} · ${identity}`}
+            <AccountRowActionButton
+              icon={<LogIn className="size-4" aria-hidden />}
+              className="size-7"
+              label={`${signInAgainLabel} · ${identity}`}
               disabled={isBusy}
+              pending={isReauthing}
               onClick={(event) => {
                 event.stopPropagation()
                 void reauthenticate()
               }}
-            >
-              {isReauthing ? (
-                <LoadingSpinner className="size-3.5" />
-              ) : (
-                <LogIn className="@max-[250px]:hidden" />
-              )}
-              {signInAgainLabel}
-            </Button>
+            />
           ) : null}
           {api && !isRemoteAccountScope ? (
             <EditCodexApiKey model={model} account={account} />

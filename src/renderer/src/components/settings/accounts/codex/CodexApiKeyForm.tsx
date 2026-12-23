@@ -1,3 +1,5 @@
+import { KeyRound, Loader2, Wallet } from 'lucide-react'
+import { Tooltip, TooltipContent, TooltipTrigger } from '../../../ui/tooltip'
 import { useId, useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { CodexBillingForm } from './CodexBillingForm'
@@ -33,7 +35,7 @@ export function CodexApiKeyForm({
           )
         : t(
             'accounts.codex.adminKeyInProjectField',
-            'Admin keys are for billing only. Open Key and budget on your saved API account and use the OpenAI Admin key field.'
+            'Admin keys are for billing only. Select the wallet icon on your saved API account and use the OpenAI Admin key field.'
           )
       : undefined
   )
@@ -94,7 +96,7 @@ export function CodexApiKeyForm({
               )
             : t(
                 'accounts.codex.separateBilling',
-                'Use the project key that runs Codex. To connect an Admin key, open Key and budget on a saved API account.'
+                'Use the project key that runs Codex. To connect an Admin key, select the wallet icon on a saved API account.'
               )}
         </p>
       )}
@@ -103,6 +105,11 @@ export function CodexApiKeyForm({
           {t('accounts.codex.cancel', 'Cancel')}
         </Button>
         <Button type="submit" size="sm" disabled={busy}>
+          {busy ? (
+            <Loader2 className="size-4 animate-spin" aria-hidden />
+          ) : (
+            <KeyRound aria-hidden />
+          )}
           {account
             ? t('accounts.codex.replace', 'Replace key')
             : t('accounts.codex.activate', 'Save and activate')}
@@ -116,6 +123,7 @@ export function EditCodexApiKey({ model, account }: Required<Props>) {
   const [open, setOpen] = useState(false)
   const [replacing, setReplacing] = useState(false)
   const t = useTranslate()
+  const label = t('accounts.codex.edit', 'Key and budget')
   return (
     <Popover
       open={open}
@@ -124,16 +132,25 @@ export function EditCodexApiKey({ model, account }: Required<Props>) {
         setReplacing(false)
       }}
     >
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          size="toolbar"
-          variant="outline"
-          disabled={model.codexAction !== 'idle'}
-        >
-          {t('accounts.codex.edit', 'Key and budget')}
-        </Button>
-      </PopoverTrigger>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <PopoverTrigger asChild>
+            <Button
+              type="button"
+              size="icon-toolbar"
+              variant="ghost-inset"
+              aria-label={`${label} · ${account.displayName || account.email}`}
+              className="text-muted-foreground"
+              disabled={model.codexAction !== 'idle'}
+            >
+              <Wallet aria-hidden />
+            </Button>
+          </PopoverTrigger>
+        </TooltipTrigger>
+        <TooltipContent side="top" sideOffset={4}>
+          {label}
+        </TooltipContent>
+      </Tooltip>
       <PopoverContent
         align="end"
         className="scrollbar-sleek w-80 max-h-[var(--radix-popover-content-available-height)] overflow-y-auto p-4"
@@ -146,18 +163,7 @@ export function EditCodexApiKey({ model, account }: Required<Props>) {
             onSaved={() => setOpen(false)}
           />
         ) : (
-          <>
-            <CodexBillingForm accountId={account.id} />
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              className="mt-2"
-              onClick={() => setReplacing(true)}
-            >
-              {t('accounts.codex.changeProjectKey', 'Replace project API key…')}
-            </Button>
-          </>
+          <CodexBillingForm accountId={account.id} onReplace={() => setReplacing(true)} />
         )}
       </PopoverContent>
     </Popover>

@@ -40,6 +40,7 @@ const PLAIN_NODE_ENTRY_NAMES: readonly string[] = [
   'parcel-watcher-process-entry',
   // Utility process on desktop, forked child in orcad.
   'stt-worker',
+  'gemini-subscriber-entry',
   'utility-worker-host-entry',
   'session-scanner-service-entry',
   'computer-sidecar',

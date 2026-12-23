@@ -5,7 +5,6 @@ import {
   type InactiveCodexAccountInfo,
   type InactiveCodexHome
 } from './service-types'
-import { startInactiveAntigravityFetch } from './service-inactive-antigravity'
 import { runInactiveClaudeAccountsCoordinator } from './service-inactive-claude-fetch'
 import { delayUnlessAborted } from '../../../shared/concurrency/abort-aware-delay'
 import { codexApiKeyReading } from '../providers/codex/codex-api-key-reading'
@@ -128,16 +127,8 @@ export abstract class RateLimitServiceInactiveAccounts extends RateLimitServiceP
     }
   }
 
-  private inactiveAntigravityHost() {
-    return this.buildInactiveAntigravityHost(
-      () => this.isProviderUsageEnabled('antigravity'),
-      (s) => this.providerUsageFetchSignal('antigravity', s),
-      (a, k) => this.publishReconciledAccounts(a, k)
-    )
-  }
-
-  fetchInactiveAntigravityAccountsOnOpen(force = false): Promise<void> {
-    return startInactiveAntigravityFetch(this.inactiveAntigravityHost(), force)
+  fetchInactiveAntigravityAccountsOnOpen(_force = false): Promise<void> {
+    return Promise.resolve()
   }
 
   private async fetchCodexForHome(

@@ -1,3 +1,4 @@
+import { scrubAgyOrcaHomeEnvironment } from '../../../antigravity/antigravity-agy-orca-home-environment'
 import { stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -120,9 +121,7 @@ export function buildAntigravityHostProbeEnv(
   platform: NodeJS.Platform
 ): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...baseEnv, ...ANTIGRAVITY_PROBE_ENV }
-  if (platform === 'win32') {
-    deleteAlternateCaseKeys(env, 'AGY_CLI_DISABLE_AUTO_UPDATE')
-  }
+  scrubAgyOrcaHomeEnvironment(env as Record<string, string>, {}, undefined, platform)
   inheritWindowsDiscoveryPath(baseEnv, env, platform)
   return env
 }

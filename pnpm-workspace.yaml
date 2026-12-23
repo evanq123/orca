@@ -49,6 +49,7 @@ supportedArchitectures:
     - current
 
 allowBuilds:
+  protobufjs: false
   # Its postinstall only hardlinks the platform binary over the JS launcher.
   '@ast-grep/cli': true
   '@parcel/watcher': true

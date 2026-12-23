@@ -1,7 +1,7 @@
 import { ExternalLink } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { CopyTextButton } from '@/components/clipboard/CopyTextButton'
-import { Button } from '../../../ui/button'
+import { SettingsIconButton } from '../../form-controls/SettingsIconButton'
 import { useCodexPendingLoginUrl } from './use-codex-pending-login-url'
 
 /** Expose in-flight login links so users can finish in a different browser. */
@@ -29,10 +29,11 @@ export function CodexLoginLinkNotice(): React.JSX.Element | null {
           text={url}
           label={t('auto.components.settings.AccountsPane.codexLoginLinkCopy', 'Copy link')}
         />
-        <Button variant="ghost" size="xs" onClick={() => void window.api.shell.openUrl(url)}>
-          <ExternalLink />
-          {t('auto.components.settings.AccountsPane.codexLoginLinkOpen', 'Open')}
-        </Button>
+        <SettingsIconButton
+          icon={ExternalLink}
+          label={t('accounts.codex.openSignInLink', 'Open sign-in link')}
+          onClick={() => void window.api.shell.openUrl(url)}
+        />
       </div>
     </div>
   )

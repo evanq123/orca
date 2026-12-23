@@ -1,7 +1,9 @@
+import { AntigravityHostRows } from './AntigravityHostRows'
+import { useAntigravityHostMethods } from '../../../provider-accounts/antigravity-host-methods'
+import { AntigravityHostActions } from './AntigravityHostActions'
 import { hostRpcErrorText } from '@/lib/host-copy/host-copy-text'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { useContext, useEffect, useRef, useState } from 'react'
-import { Loader2, RefreshCw } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import {
@@ -25,8 +27,6 @@ import type {
 import { antigravityAddDisabledReason } from './antigravity-add-disabled-reason'
 import { AntigravityAccountSignIn, useSignInRefresh } from './AntigravityAccountSignIn'
 import { AntigravityAddAccountMenu } from './AntigravityAddAccountMenu'
-import { Button } from '../../../ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../../ui/tooltip'
 import { clearAntigravityChatSignInError } from '@/runtime/provider-accounts/sign-in/antigravity-chat-sign-in-status'
 import { AntigravityChatAuthMethodRow } from '../../../provider-accounts/AntigravityChatAuthMethodRow'
 import { useAntigravityChatAuth } from '../../../provider-accounts/use-antigravity-chat-auth'
@@ -142,6 +142,8 @@ export function AntigravityAccountsSection({
   // A pick moves new chats between agy's own home and Orca's, which the description follows.
   const reread = () => run('List', undefined, true)
   const chatAuth = useAntigravityChatAuth(owner, chatsHere, () => void reread())
+  const host = useAntigravityHostMethods(chatAuth)
+  const local = ownerKind === 'local' && chatsHere
   const signInControls = chatsHere && agyInstalled === true ? signIn : undefined
   const google = signInControls && !state?.agyAdcAuth
 
@@ -246,33 +248,24 @@ export function AntigravityAccountsSection({
     )
   }
 
-  const finishingSignIn = useSignInRefresh(signIn, chats && shown, reread)
+  const finishingSignIn = useSignInRefresh(signIn, chats && shown, () => {
+    chatAuth.retry()
+    return reread()
+  })
   useOnLaterChange(accountSwitchingEnabled ? 'on' : 'off', () => void reread())
-  const description = windowsHost
-    ? t(
-        'accounts.antigravity.descriptionWindows',
-        'Chats and agy share Google accounts. Switching changes the host’s default agy login. Chats can also use a Gemini API key or gcloud.'
-      )
-    : chats
-      ? t(
-          'accounts.antigravity.description',
-          'Chats and agy share Google accounts. Chats can also use a Gemini API key or gcloud.'
-        )
-      : t(
-          'accounts.antigravity.terminalDescription',
-          "Uses agy's own saved accounts. Switching applies to new agy sessions."
-        )
-
+  const description = chats
+    ? 'Switch the default for new chats. The CLI shares one Google login with agy. Signing in again replaces that login.'
+    : 'Sign in through agy on this machine.'
   const view = agyAccountView(state, limits, accountUsage, inactiveReads)
   const login = state?.currentAccount
   const unsaved = login && !login.unread && !state?.activeAccountId
   const fallback = t('accounts.antigravity.saved', 'Saved Google account')
-  const showSetup = !query || match('agy')
+  const showSetup = !query || match('agy', 'Gemini API key', 'Google account', host.googleLabel)
   const showCurrent = showSetup || Boolean(unsaved && match(login.email, login.subject))
   const expired = !view.launchesUse && view.currentExpiredAt !== undefined
   const launch = view.launchAccount
   const current = agyCurrentLabel(state, view, Boolean(listError), t)
-  const count = state?.accounts.length
+  const count = local ? (chatAuth.detection ? host.count : undefined) : state?.accounts.length
   const reorder =
     reorderEnabled && (ownerKind === 'local' || remoteCanReorder)
       ? (ids: string[]) => void run('Reorder', ids)
@@ -306,7 +299,7 @@ export function AntigravityAccountsSection({
           otherMethods={chatsHere ? chatAuth.otherMethods : []}
           onSignIn={() => {
             directory?.revealAddition(ACCOUNTS_SECTION_IDS.antigravity)
-            signIn.startForAccount(Boolean(state?.currentAccount))
+            signIn.startForAccount(local ? host.signedIn : Boolean(state?.currentAccount))
           }}
           onPick={(method) => {
             directory?.revealAddition(ACCOUNTS_SECTION_IDS.antigravity)
@@ -316,12 +309,14 @@ export function AntigravityAccountsSection({
       }
       signIn={google && <AntigravityAccountSignIn signIn={signIn} busy={busy} />}
       finishingSignIn={finishingSignIn}
-      current={current}
-      configured={Boolean(count || login || listError || state?.agyAdcAuth || signIn.signingIn)}
+      current={local ? host.current : current}
+      configured={Boolean(
+        local || count || login || listError || state?.agyAdcAuth || signIn.signingIn
+      )}
       limits={launch && !expired && !state?.agyAdcAuth ? view.readings.get(launch.id) : undefined}
       matches={showCurrent}
       matchedCount={
-        query
+        query && !local
           ? state?.accounts.filter((account) => match(agyAccountSearchText(account, fallback)))
               .length
           : undefined
@@ -329,32 +324,28 @@ export function AntigravityAccountsSection({
       description={showSetup && description}
       action={
         showSetup && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                aria-label={t('accounts.antigravity.refresh', 'Refresh accounts')}
-                disabled={busy}
-                onClick={() => {
-                  void run('List')
-                  chatAuth.retry()
-                }}
-              >
-                {busy ? (
-                  <Loader2 className="animate-spin text-muted-foreground" />
-                ) : (
-                  <RefreshCw className="text-muted-foreground" />
-                )}
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="top" sideOffset={4}>
-              {t('accounts.antigravity.refresh', 'Refresh accounts')}
-            </TooltipContent>
-          </Tooltip>
+          <AntigravityHostActions
+            signIn={google ? () => signIn.startForAccount(host.signedIn) : undefined}
+            local={ownerKind === 'local' && chatsHere}
+            busy={busy || signIn.pending || chatAuth.pending}
+            signingIn={signIn.signingIn}
+            refresh={() => {
+              void run('List')
+              chatAuth.retry()
+            }}
+          />
         )
       }
     >
+      {local && showSetup && (
+        <AntigravityHostRows
+          host={host}
+          chatAuth={chatAuth}
+          signIn={signIn}
+          google={google}
+          error={error?.message}
+        />
+      )}
       {chatsHere && showSetup ? (
         <AntigravityChatAuthMethodRow
           owner={owner}
@@ -363,32 +354,34 @@ export function AntigravityAccountsSection({
           indent={Boolean(reorder) && (count ?? 0) > 1 && !query}
         />
       ) : null}
-      <AntigravityAgyAccountRows
-        state={state}
-        view={view}
-        showCurrent={showCurrent}
-        selectingId={selectingId}
-        showSetup={showSetup}
-        error={error}
-        busy={busy}
-        windowsHost={windowsHost}
-        run={(action, accountId) => void run(action, accountId)}
-        reorder={reorder}
-        rename={{
-          editingId: renameTarget?.id ?? null,
-          pendingIds: renamingAccountIds,
-          start: setRenameTarget,
-          save: (account, displayName) => {
-            setRenameTarget((current) => (current?.id === account.id ? null : current))
-            handleRename(account, displayName)
-          },
-          cancel: (account) =>
-            setRenameTarget((current) => (current?.id === account.id ? null : current))
-        }}
-        pause={chats ? pausedAccounts : undefined}
-        terminalOnly={chatAuth.skipsGoogleLogin}
-        {...(signInControls ? { signIn: signInControls } : {})}
-      />
+      {ownerKind !== 'local' && (
+        <AntigravityAgyAccountRows
+          state={state}
+          view={view}
+          showCurrent={showCurrent}
+          selectingId={selectingId}
+          showSetup={showSetup}
+          error={error}
+          busy={busy}
+          windowsHost={windowsHost}
+          run={(action, accountId) => void run(action, accountId)}
+          reorder={reorder}
+          rename={{
+            editingId: renameTarget?.id ?? null,
+            pendingIds: renamingAccountIds,
+            start: setRenameTarget,
+            save: (account, displayName) => {
+              setRenameTarget((current) => (current?.id === account.id ? null : current))
+              handleRename(account, displayName)
+            },
+            cancel: (account) =>
+              setRenameTarget((current) => (current?.id === account.id ? null : current))
+          }}
+          pause={chats ? pausedAccounts : undefined}
+          terminalOnly={chatAuth.skipsGoogleLogin}
+          {...(signInControls ? { signIn: signInControls } : {})}
+        />
+      )}
       {chats && showSetup ? (
         <AntigravityAgyCliRow
           owner={owner}

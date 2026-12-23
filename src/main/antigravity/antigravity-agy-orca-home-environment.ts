@@ -3,7 +3,8 @@ import { scrubAntigravityAcpEnvironment } from './antigravity-acp-environment-sa
 
 // agy's own sign-in selectors: ADC mode, a saved account, or an LLM gateway with its own key. Any
 // of them could take a key chat off its key, onto a mode that reads agy's shared saved login.
-const AGY_SIGN_IN_SELECTOR = /^(?:AGY_ADC_AUTH|AGY_ACCOUNT|AGY_LLM_GATEWAY_.*)$/
+const AGY_SIGN_IN_SELECTOR =
+  /^(?:GEMINI_DIR|JETSKI_OAUTH_TOKEN|AGY_CLI_FORCE_FILE_TOKEN_STORAGE|AGY_CLI_TOKEN_SEEDED|AGY_UNIFIED_LOGIN|ANTIGRAVITY_APP_DATA_DIR|AGY_ADC_AUTH|AGY_ACCOUNT|AGY_LLM_GATEWAY_.*)$/
 
 export function isAgySignInSelector(
   key: string,

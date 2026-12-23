@@ -1,3 +1,5 @@
+import { KeyRound, Link2Off, Loader2, Plug, RefreshCw, ShieldCheck, Clock3 } from 'lucide-react'
+import { SettingsIconButton } from '../../form-controls/SettingsIconButton'
 import { useEffect, useId, useState } from 'react'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import type {
@@ -12,11 +14,19 @@ import { Input } from '../../../ui/input'
 import { Label } from '../../../ui/label'
 import { useRequiredField } from '../../../ui/field-error'
 
-export function CodexBillingForm({ accountId }: { accountId: string }) {
+export function CodexBillingForm({
+  accountId,
+  onReplace
+}: {
+  accountId: string
+  onReplace?: () => void
+}) {
   const t = useTranslate()
   const locale = useIntlLocale()
   const [status, setStatus] = useState<CodexBillingStatus>()
-  const [busy, setBusy] = useState(false)
+  const [pending, setPending] = useState<CodexBillingRequest['action']>()
+  const [confirmDisconnect, setConfirmDisconnect] = useState(false)
+  const busy = pending !== undefined
   const [adminKey, setAdminKey] = useState('')
   const [projectId, setProjectId] = useState('')
   const [remember, setRemember] = useState(false)
@@ -45,14 +55,15 @@ export function CodexBillingForm({ accountId }: { accountId: string }) {
   }, [accountId])
 
   async function request(action: CodexBillingRequest) {
-    setBusy(true)
+    setPending(action.action)
+    setConfirmDisconnect(false)
     setAdminKey('')
     try {
       setStatus(await window.api.codexAccounts.billing(action))
     } catch {
       setStatus({ storage: status?.storage ?? 'off', issue: 'request' })
     } finally {
-      setBusy(false)
+      setPending(undefined)
     }
   }
   const reading = status?.reading
@@ -74,10 +85,41 @@ export function CodexBillingForm({ accountId }: { accountId: string }) {
     request: t('accounts.codex.syncFailed', 'Could not read OpenAI billing. Please try again.')
   }
   return (
-    <section className="space-y-3 border-b pb-4">
-      <h3 className="text-sm font-medium">
-        {t('accounts.codex.billingTitle', 'OpenAI monthly billing')}
-      </h3>
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-1">
+        <h3 className="text-sm font-medium">
+          {t('accounts.codex.billingTitle', 'OpenAI monthly billing')}
+        </h3>
+        <div className="flex items-center gap-0.5">
+          {status && status.storage !== 'off' && (
+            <>
+              <SettingsIconButton
+                icon={RefreshCw}
+                label={t('accounts.codex.refresh', 'Refresh')}
+                pending={pending === 'refresh'}
+                disabled={busy || confirmDisconnect}
+                onClick={() => void request({ accountId, action: 'refresh' })}
+              />
+              <SettingsIconButton
+                icon={Link2Off}
+                label={t('accounts.codex.disconnectBilling', 'Disconnect billing')}
+                pending={pending === 'disconnect'}
+                destructive
+                disabled={busy || confirmDisconnect}
+                onClick={() => setConfirmDisconnect(true)}
+              />
+            </>
+          )}
+          {onReplace && (
+            <SettingsIconButton
+              icon={KeyRound}
+              label={t('accounts.codex.changeProjectKey', 'Replace project API key…')}
+              disabled={busy || confirmDisconnect}
+              onClick={onReplace}
+            />
+          )}
+        </div>
+      </div>
       {issue ? (
         <p className="text-xs text-destructive" role="alert">
           {errors[issue]}
@@ -100,31 +142,44 @@ export function CodexBillingForm({ accountId }: { accountId: string }) {
               </p>
             </>
           ) : null}
-          <p className="text-xs text-muted-foreground">
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            {status.storage === 'session' ? (
+              <Clock3 className="size-3.5 shrink-0" aria-hidden />
+            ) : (
+              <ShieldCheck className="size-3.5 shrink-0" aria-hidden />
+            )}
             {status.storage === 'session'
               ? t('accounts.codex.sessionOnly', 'Connected until Orca quits.')
               : t('accounts.codex.protected', 'Saved with OS protection.')}
           </p>
-          <div className="flex justify-end gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              disabled={busy}
-              onClick={() => void request({ accountId, action: 'disconnect' })}
-            >
-              {t('accounts.codex.disconnect', 'Disconnect')}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={busy}
-              onClick={() => void request({ accountId, action: 'refresh' })}
-            >
-              {t('accounts.codex.refresh', 'Refresh')}
-            </Button>
-          </div>
+          {confirmDisconnect && (
+            <div className="space-y-2 border-t border-border pt-3">
+              <p className="text-xs">
+                {t(
+                  'accounts.codex.confirmDisconnect',
+                  'Disconnect billing for this key? Codex will keep using the project API key.'
+                )}
+              </p>
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setConfirmDisconnect(false)}
+                >
+                  {t('accounts.codex.cancel', 'Cancel')}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="destructive"
+                  onClick={() => void request({ accountId, action: 'disconnect' })}
+                >
+                  {t('accounts.codex.disconnect', 'Disconnect')}
+                </Button>
+              </div>
+            </div>
+          )}
         </>
       ) : (
         <form
@@ -195,6 +250,11 @@ export function CodexBillingForm({ accountId }: { accountId: string }) {
           </div>
           <div className="flex justify-end">
             <Button size="sm" type="submit" disabled={busy}>
+              {busy ? (
+                <Loader2 aria-hidden className="size-4 animate-spin" />
+              ) : (
+                <Plug aria-hidden />
+              )}
               {busy
                 ? t('accounts.codex.connecting', 'Connecting…')
                 : t('accounts.codex.connect', 'Connect billing')}

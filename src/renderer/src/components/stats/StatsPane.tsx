@@ -1,3 +1,4 @@
+import { GeminiBudgetSettings } from './GeminiBudgetSettings'
 import { useEffect, useState } from 'react'
 import { BarChart3, Bot, Check, ChevronDown, Clock, GitPullRequest } from 'lucide-react'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
@@ -209,6 +210,7 @@ function StatsPaneContent({
         </div>
       ) : null}
 
+      {!hostName && <GeminiBudgetSettings />}
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-sm font-semibold text-foreground">

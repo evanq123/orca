@@ -1,3 +1,5 @@
+import { ArrowRightLeft } from 'lucide-react'
+import { Tooltip, TooltipTrigger, TooltipContent } from '../../ui/tooltip'
 import { AccountRowMoreMenu } from './account-row-more-menu'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
@@ -72,6 +74,7 @@ export function AccountCard({
   usage,
   actions,
   stackActions = false,
+  iconSwitch = false,
   onSelect,
   selecting = false,
   selectDisabled = false
@@ -91,6 +94,7 @@ export function AccountCard({
   usage?: React.ReactNode
   actions?: React.ReactNode
   stackActions?: boolean
+  iconSwitch?: boolean
   onSelect?: () => void
   selecting?: boolean
   selectDisabled?: boolean
@@ -99,6 +103,39 @@ export function AccountCard({
   const identity = label ?? (typeof title === 'string' ? title : '')
   const currentText = t('accounts.directory.active', 'Active')
   const switchText = t('accounts.directory.switch', 'Switch')
+  const switchButton =
+    onSelect && !active ? (
+      <Button
+        type="button"
+        variant={iconSwitch ? 'ghost-inset' : 'outline'}
+        size={iconSwitch ? 'icon-toolbar' : 'toolbar'}
+        disabled={selectDisabled || selecting || editing}
+        aria-busy={selecting || undefined}
+        aria-label={`${switchText} · ${identity}`}
+        data-account-switch=""
+        onClick={(event) => {
+          if (event.currentTarget === document.activeElement) {
+            returnFocusToCard(event.currentTarget)
+          }
+          onSelect()
+        }}
+        className={cn('relative', iconSwitch ? 'text-muted-foreground' : 'min-w-16')}
+      >
+        <span
+          className={cn(
+            iconSwitch && 'inline-flex',
+            selecting && 'opacity-0 transition-opacity delay-200 duration-0'
+          )}
+        >
+          {iconSwitch ? <ArrowRightLeft className="size-4" aria-hidden /> : switchText}
+        </span>
+        {selecting && (
+          <span className="absolute inline-flex transition-opacity delay-200 duration-0 starting:opacity-0">
+            <LoadingSpinner className="size-3.5" />
+          </span>
+        )}
+      </Button>
+    ) : null
   const rowActions =
     actions ??
     (active && onSelect && !selectDisabled ? (
@@ -205,35 +242,21 @@ export function AccountCard({
             )}
           >
             {active ? (
-              <span aria-hidden="true" className="w-16 shrink-0 @max-[460px]:hidden" />
+              <span
+                aria-hidden="true"
+                className={cn('shrink-0 @max-[460px]:hidden', iconSwitch ? 'w-7' : 'w-16')}
+              />
             ) : onSelect ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="toolbar"
-                disabled={selectDisabled || selecting || editing}
-                aria-busy={selecting || undefined}
-                aria-label={`${switchText} · ${identity}`}
-                data-account-switch=""
-                onClick={(event) => {
-                  if (event.currentTarget === document.activeElement) {
-                    returnFocusToCard(event.currentTarget)
-                  }
-                  onSelect()
-                }}
-                className="relative min-w-16"
-              >
-                <span
-                  className={cn(selecting && 'opacity-0 transition-opacity delay-200 duration-0')}
-                >
-                  {switchText}
-                </span>
-                {selecting && (
-                  <span className="absolute inline-flex transition-opacity delay-200 duration-0 starting:opacity-0">
-                    <LoadingSpinner className="size-3.5" />
-                  </span>
-                )}
-              </Button>
+              iconSwitch ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>{switchButton}</TooltipTrigger>
+                  <TooltipContent side="top" sideOffset={4}>
+                    {switchText} · {identity}
+                  </TooltipContent>
+                </Tooltip>
+              ) : (
+                switchButton
+              )
             ) : null}
             {rowActions}
             {onSelect && !rowActions ? (

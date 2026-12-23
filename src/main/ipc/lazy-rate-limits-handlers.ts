@@ -5,6 +5,8 @@ import { registerLazyIpcHandleGroup } from './lazy-ipc-handle-group'
 
 const RATE_LIMIT_IPC_CHANNELS = [
   'rateLimits:get',
+  'rateLimits:geminiBudget',
+  'rateLimits:manageGeminiBudget',
   'rateLimits:getReadings',
   'rateLimits:refresh',
   'rateLimits:refreshOnOwnerReturn',
@@ -32,6 +34,7 @@ export function registerLazyRateLimitHandlers(
   codexAccounts: CodexAccountService,
   getSettings: () => GlobalSettings
 ): void {
+  void import('../gemini-budget/service').then((m) => m.initializeBudget()).catch(() => {})
   registerLazyIpcHandleGroup(RATE_LIMIT_IPC_CHANNELS, async (ipc) => {
     const { registerRateLimitHandlers } = await import('./rate-limits')
     registerRateLimitHandlers(rateLimits, codexAccounts, getSettings, ipc)

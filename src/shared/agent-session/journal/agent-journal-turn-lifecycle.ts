@@ -9,7 +9,16 @@ export const AGENT_JOURNAL_TURN_LIFECYCLE_STATES = [
 ] as const
 export type AgentJournalTurnLifecycleState = (typeof AGENT_JOURNAL_TURN_LIFECYCLE_STATES)[number]
 
+export type TurnInference = {
+  input: number
+  output: number
+  prefill?: number
+  decode?: number
+  estimated?: true
+}
+
 export type AgentJournalTurnLifecycle = {
+  inference?: TurnInference
   turnId: string
   state: AgentJournalTurnLifecycleState
   /** Absent/unrecognized verdict means unknown, never success. completed alone proves nothing: provider API errors also finish turns. */

@@ -1,3 +1,4 @@
+import { budgetDescription, GeminiBudgetChip } from './usage/GeminiBudgetStatus'
 import React, { useId, useRef } from 'react'
 import { lazyWithPreload } from '@/app-shell/startup/lazy-with-retry'
 import { Loader2, RefreshCw } from 'lucide-react'
@@ -59,7 +60,7 @@ export function StatusBarUsageArea({
     isEmptyUsageState,
     isRefreshing,
     remoteOwner,
-    rosterProviders,
+    rosterProviders: providers,
     showEmptyUsageCta,
     statusBarUsageMode,
     usageSurface,
@@ -67,6 +68,13 @@ export function StatusBarUsageArea({
     usageMenuOpen,
     usagePercentageDisplay
   } = controller
+  const budget = controller.geminiBudget?.status !== 'off' ? controller.geminiBudget : undefined
+  const rosterProviders = budget
+    ? providers.filter(
+        (p) =>
+          p.provider !== 'antigravity' || p.usageMetadata?.chatBilledMethod !== 'gemini-api-key'
+      )
+    : providers
   const levelMode = (level: number) =>
     USAGE_ROW_LEVELS[level]?.tightestOnly ? 'compact' : statusBarUsageMode
   const chipFacts: UsageChipFacts[] = rosterProviders.map((p) => ({
@@ -88,12 +96,18 @@ export function StatusBarUsageArea({
   const showUnitLabel = shownProviders.some((p) => usageChipShowsPercentage(p, usageMode, t))
   // Why: chips show errors as bare alerts, so the menu button carries their messages for keyboard users.
   const alertDescriptionId = useId()
-  const alertDescription = rosterProviders
-    .map((p) => getUsageChipDescription(p, t))
+  const budgetLabel = budget && budgetDescription(budget)
+  const alertDescription = [
+    budgetLabel,
+    ...rosterProviders.map((p) => getUsageChipDescription(p, t))
+  ]
     .filter(Boolean)
     .join('. ')
   // Why the setting, not usageMode: the measured gap and label must not depend on the layout choice.
   const compactBar = statusBarUsageMode === 'compact'
+  const budgetChip = budget && (
+    <GeminiBudgetChip view={budget} compact={compactBar && rosterProviders.length > 0} />
+  )
   const usageTriggerRef = useRef<HTMLButtonElement>(null)
   const lastMenuInputWasPointerRef = useRef(false)
 
@@ -142,7 +156,16 @@ export function StatusBarUsageArea({
                   ) : null}
                   {showUnitLabel ? <UsageUnitLabel display={usagePercentageDisplay} /> : null}
                   {/* A picked machine with no usage still needs something to click. */}
-                  {rosterProviders.length === 0 ? (
+                  {budgetChip ? (
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <span className="inline-flex">{budgetChip}</span>
+                      </TooltipTrigger>
+                      <TooltipContent side="top" sideOffset={4}>
+                        {budgetLabel}
+                      </TooltipContent>
+                    </Tooltip>
+                  ) : rosterProviders.length === 0 ? (
                     <span className="text-muted-foreground">
                       {t('auto.components.status.bar.UsageRosterPanel.title', 'Usage')}
                     </span>
@@ -258,6 +281,11 @@ export function StatusBarUsageArea({
           inert
           className="pointer-events-none invisible absolute left-0 top-0 flex w-max items-center"
         >
+          {budgetChip && (
+            <span data-measure-budget="" className="inline-flex">
+              {budgetChip}
+            </span>
+          )}
           <span data-measure-unit="" className="inline-flex">
             <UsageUnitLabel display={usagePercentageDisplay} />
           </span>

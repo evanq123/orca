@@ -13,6 +13,7 @@ import {
 import { ACP_PROMPT_REQUIRED_GRACE_MS, AcpPendingSteers } from './acp-pending-steers'
 import { AcpSteerCancel } from './acp-steer-cancel'
 import { stoppedSteerMarker } from './acp-steer-group'
+import { bindAcpFlightObservers } from './acp-turn-flight-context'
 import { AcpTurnFlight } from './acp-structured-turn-flight'
 import {
   interruptAcpUnpromptedTurn,
@@ -93,10 +94,7 @@ export class AcpStructuredTurns {
       advanceSteers: () => this.steers.advance(),
       notifyIdle: (promptsDone) => this.notifyIdle(promptsDone)
     })
-    if (deps.dialect?.promptSteers) {
-      deps.lane.translator.beforeUpdate = (update) => this.flight.observe(update, false)
-      deps.lane.translator.beforeRequest = (request) => this.flight.observe(request)
-    }
+    bindAcpFlightObservers(deps, this.flight)
     if (deps.steering !== undefined) {
       deps.lane.onTurnOpened(() => {
         if (this.steers.held && joinableTurn()) {

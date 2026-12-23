@@ -5,7 +5,7 @@ import { isChromiumCrashpadPipeNameKey } from '../pty/shell-startup/chromium-cra
 const AUTH_ENVIRONMENT_KEYS: Partial<
   Record<AntigravityChatAuthConfig['method'], ReadonlySet<string>>
 > = {
-  'gemini-api-key': new Set(['GEMINI_API_KEY', 'GOOGLE_GEMINI_BASE_URL']),
+  'gemini-api-key': new Set(['GEMINI_API_KEY']),
   'agent-platform': new Set([
     'GOOGLE_APPLICATION_CREDENTIALS',
     'GOOGLE_CLOUD_PROJECT',

@@ -1,9 +1,8 @@
-// Strip secrets/rebuildables at rest and delete Antigravity session slots (secrets first).
+// Legacy session slots may hold the only copy of an old login. Never recover or strip it.
 
 import * as fs from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { removeAgyLoginFromAppDataDir } from './agy-login-copy'
 import {
   ANTIGRAVITY_PLUGIN_BIN_DIR,
   isAntigravityPluginBinBackup,
@@ -40,7 +39,7 @@ function antigravitySlotDirsForSession(
   return [primary]
 }
 
-/** Removes secrets and rebuildable binaries from an at-rest slot, keeping conversations and brain.
+/** Removes rebuildable binaries from an at-rest slot, keeping conversations and brain.
  *  Returns true only when at least one file or folder was removed. */
 export function stripAntigravitySessionSlotDir(
   slotDir: string,
@@ -59,11 +58,9 @@ export function stripAntigravitySessionSlotDir(
     if (!names) {
       return false
     }
-    const hasLoginToken = names.some(isAgyLoginArtifactFileName)
-    // Only strip mcp_oauth_tokens.json when linked to canonical; preserve standalone slot-local copies.
-    const mcpPath = join(slotDir, MCP_TOKENS_FILE)
-    const mcpStat = names.includes(MCP_TOKENS_FILE) ? await lstatSafe(mcpPath) : null
-    const stripMcp = Boolean(mcpStat && (mcpStat.isSymbolicLink() || mcpStat.nlink > 1))
+    if (names.some(isAgyLoginArtifactFileName) || names.includes(MCP_TOKENS_FILE)) {
+      return false
+    }
     const hasBin = names.includes('bin')
     const pluginBinPath = join(slotDir, ANTIGRAVITY_PLUGIN_BIN_DIR)
     const pluginBinStat = names.includes(ANTIGRAVITY_PLUGIN_BIN_DIR)
@@ -87,21 +84,8 @@ export function stripAntigravitySessionSlotDir(
         pluginBinBackups.push(backupPath)
       }
     }
-    if (
-      !hasLoginToken &&
-      !stripMcp &&
-      !hasBin &&
-      !stripPluginBin &&
-      pluginBinBackups.length === 0
-    ) {
+    if (!hasBin && !stripPluginBin && !pluginBinBackups.length) {
       return false
-    }
-    // Secrets go first so a locked bin/ on Windows still leaves no credentials behind.
-    if (hasLoginToken) {
-      await removeAgyLoginFromAppDataDir(slotDir, userHome)
-    }
-    if (stripMcp) {
-      await fs.rm(mcpPath, { force: true, maxRetries: 3 })
     }
     if (hasBin) {
       await fs.rm(join(slotDir, 'bin'), { recursive: true, force: true, maxRetries: 3 })
@@ -130,10 +114,10 @@ export async function stripAntigravitySessionSlot(
   return stripped
 }
 
-/** Removes secrets first, then deletes the slot directory itself without following a symlinked root. */
+/** Explicitly deletes the slot directory itself without following a symlinked root. */
 export function deleteAntigravitySessionSlotDir(
   slotDir: string,
-  userHome = homedir()
+  _userHome = homedir()
 ): Promise<void> {
   return withAntigravitySlotTurn(slotDir, async () => {
     const rootStat = await lstatSafe(slotDir)
@@ -144,10 +128,6 @@ export function deleteAntigravitySessionSlotDir(
       await fs.rm(slotDir, { force: true, maxRetries: 3 })
       return
     }
-    await removeAgyLoginFromAppDataDir(slotDir, userHome).catch(() => undefined)
-    await fs
-      .rm(join(slotDir, MCP_TOKENS_FILE), { force: true, maxRetries: 3 })
-      .catch(() => undefined)
     await fs.rm(slotDir, { recursive: true, force: true, maxRetries: 3 })
   })
 }

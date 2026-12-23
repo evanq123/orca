@@ -1,3 +1,4 @@
+import { PiInference } from './pi-inference'
 import type {
   AgentSessionDispatchOutcome,
   StructuredAgentSessionCommandRun
@@ -25,6 +26,7 @@ export class PiRpcTurns {
   private revision = 0
   private turn = 0
   private active?: string
+  private inference?: PiInference
   private settling = false
   private turnSettling = false
   readonly compaction: PiRpcCompaction
@@ -151,6 +153,7 @@ export class PiRpcTurns {
           return
         }
         this.touch()
+        this.inference?.update(events, at, frame.type === 'message_end' ? message : undefined)
         if (message && frame.type === 'message_end') {
           this.messageEnded(message)
         }
@@ -272,6 +275,7 @@ export class PiRpcTurns {
     if (this.active) {
       return
     }
+    this.inference = this.deps.replaying?.() ? undefined : new PiInference(at)
     this.active = `run:${this.deps.generation}:${++this.turn}`
     this.failure.clear()
     this.stopped = false
@@ -283,11 +287,11 @@ export class PiRpcTurns {
       this.settling = false
       return
     }
-    this.deps.lane.apply(
-      interruptedUnknown
-        ? [{ type: 'turn.end', at: Date.now(), state: 'interrupted' }]
-        : piTurnEndEvents(this.active, this.stopped, this.failure.current)
-    )
+    const events = interruptedUnknown
+      ? [{ type: 'turn.end', at: Date.now(), state: 'interrupted' } as const]
+      : piTurnEndEvents(this.active, this.stopped, this.failure.current)
+    this.deps.lane.apply(this.inference?.finish(events) ?? events)
+    this.inference = undefined
     this.active = this.adopted = undefined
     this.failure.clear()
     this.settling = false

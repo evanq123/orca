@@ -85,13 +85,13 @@ export function openAiBillingDetails(
   if (billing.state === 'disconnected') {
     return t(
       'accounts.codex.setupBilling',
-      'Connect OpenAI billing in AI Accounts → Codex → Key and budget.'
+      'In AI Accounts → Codex, select the wallet icon to connect billing.'
     )
   }
   if (billing.state !== 'ready') {
     return t(
       'accounts.codex.retryBilling',
-      'Could not read OpenAI costs. Refresh in Key and budget.'
+      'Could not read OpenAI costs. Select the wallet icon in AI Accounts → Codex to refresh.'
     )
   }
   const limit = billing.blocking

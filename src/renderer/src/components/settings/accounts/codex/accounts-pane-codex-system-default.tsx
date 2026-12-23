@@ -49,6 +49,7 @@ export function renderCodexSystemDefaultButton(
         })
   return (
     <AccountCard
+      iconSwitch
       title={title}
       label={joinAccountDetails(['Codex', title, systemCodexIdentity?.email, accountRuntime.label])}
       selecting={codexAction === 'select:system'}

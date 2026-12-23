@@ -1,3 +1,4 @@
+import { observeApiChat } from '../../../gemini-budget/local-activity'
 import type { AcpStructuredChild } from '../children/acp-structured-child'
 import { acpProcessEnvironment } from '../../launch/acp-launch-invocation'
 import type { AcpStructuredLaunch } from '../../launch/acp-structured-launch-resolution'
@@ -13,11 +14,20 @@ export function acpTurnsDialectDeps(
   now: () => number
 ): Pick<
   AcpStructuredTurnsDeps,
-  'dialect' | 'compactCommand' | 'compactSession' | 'onPromptsDone' | 'onQueueBoundary'
+  | 'recordApiTurn'
+  | 'dialect'
+  | 'compactCommand'
+  | 'compactSession'
+  | 'onPromptsDone'
+  | 'onQueueBoundary'
 > {
   const { spec } = launch
   const compactSession = spec.compactSession
   return {
+    recordApiTurn:
+      spec.agent === 'antigravity' && launch.antigravityChatAuth?.method === 'gemini-api-key'
+        ? observeApiChat(sessionId, () => child.options.concreteModelId())
+        : undefined,
     dialect: spec.dialect,
     compactCommand: spec.dialect.compactCommand,
     onPromptsDone: () => {

@@ -8,16 +8,12 @@ import type { ProviderRateLimits } from '../../../../../../shared/agent-usage/ra
 import { AGY_HOST_SELECTION } from '../../../../../antigravity/agy-account-selection'
 import { agySignsInWithPersonalGoogle } from '../../../../../antigravity/antigravity-host-acp'
 import { hostShellEnvironment } from '../../../../agent-session/environment/structured-agent-shell-environment'
-import { probeAntigravityUsageVault } from '../../../../../antigravity/native-account-vault-probe'
 import { antigravityCommandName } from '../../../../../rate-limits/providers/antigravity/antigravity-usage-command'
 import {
   buildAntigravityHostProbeEnv,
   resolveAntigravityHostProgram
 } from '../../../../../rate-limits/providers/antigravity/antigravity-usage-host-program'
-import {
-  getAntigravityAccountService,
-  getAntigravityAccountVaultPath
-} from '../../../../../antigravity/native-account-host'
+import { getAntigravityAccountService } from '../../../../../antigravity/native-account-host'
 import { isWslHostOrcadProcessAsync } from '../../../../../wsl/filesystem/wsl-guest-windows-drive-path'
 import type { SessionAccountUsageReader } from './structured-agent-session-account-usage'
 
@@ -49,18 +45,6 @@ function usable(reading: ProviderRateLimits | null | undefined) {
 }
 
 async function canReadAccounts(signal: AbortSignal): Promise<boolean> {
-  const vault = await probeAntigravityUsageVault(getAntigravityAccountVaultPath())
-  if (signal.aborted || vault.status === 'error') {
-    return false
-  }
-  // Removals keep an empty vault file, which must not read agy's login before agy is found.
-  if (vault.status === 'present') {
-    const service = await getAntigravityAccountService({ runtime: 'host' })
-    const { accountIds } = await service.readSelection()
-    if (signal.aborted || accountIds.length > 0) {
-      return !signal.aborted
-    }
-  }
   const platform = process.platform
   const env = buildAntigravityHostProbeEnv(await hostShellEnvironment(), platform)
   if (signal.aborted) {

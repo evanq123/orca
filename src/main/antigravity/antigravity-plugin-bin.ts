@@ -51,6 +51,12 @@ export async function isCanonicalPluginBinAliasedInSlot(
       join(resolvedDataDir, ORCA_FALLBACK_PLUGIN_BIN_DIR),
       join(
         resolvedDataDir,
+        'antigravity-agy-chat',
+        ANTIGRAVITY_ACP_HOME,
+        ANTIGRAVITY_PLUGIN_BIN_DIR
+      ),
+      join(
+        resolvedDataDir,
         ANTIGRAVITY_AGY_CHAT_HOME_FOLDER,
         ANTIGRAVITY_ACP_HOME,
         ANTIGRAVITY_PLUGIN_BIN_DIR

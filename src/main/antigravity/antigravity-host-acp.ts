@@ -41,10 +41,8 @@ import {
 
 export { readyAntigravityHostAcpVersion, setActiveAntigravityHostAcpInvocation }
 
-/** The oldest agy shown to run a chat on a home it is given (`--gemini-dir`) and to ignore an
- *  inherited GEMINI_API_KEY unless its own settings pick a key provider (checked on 1.5.5, 1.5.13
- *  and 1.5.16), so Orca passes the key through untouched. */
-export const ANTIGRAVITY_HOST_ACP_MINIMUM_VERSION = '1.5.5'
+// Verified support for process-per-session and native login status.
+export const ANTIGRAVITY_HOST_ACP_MINIMUM_VERSION = '1.6.2'
 /** agy keeps its sign-in and conversations here and ignores GEMINI_HOME, so this only pins the chat. */
 const AGY_HOME_FOLDER = '.gemini'
 /** Approves tools, not plans; the check launches with it, so a build without it stays managed. */
@@ -195,7 +193,7 @@ export async function checkAntigravityHostAcp(
     answer: import('./antigravity-acp-runtime-probe')
       .then(({ initializeAntigravityAcp }) =>
         initializeAntigravityAcp(
-          { command, env, envToDelete, args: [...prefixArgs, 'acp', AGY_SKIP_PERMISSIONS_FLAG] },
+          { command, env, envToDelete, args: [...prefixArgs, 'acp', '--process-per-session'] },
           PROBE_TIMEOUT_MS,
           {
             stateDirectory,

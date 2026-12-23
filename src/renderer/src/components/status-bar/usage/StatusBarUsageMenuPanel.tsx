@@ -34,6 +34,17 @@ export function StatusBarUsageMenuPanel({
     usageMachine,
     usagePercentageDisplay
   } = controller
+  const providers = rosterProviders.slice()
+  if (controller.geminiBudget && !providers.some((p) => p.provider === 'antigravity')) {
+    providers.push({
+      provider: 'antigravity',
+      session: null,
+      weekly: null,
+      updatedAt: 0,
+      error: null,
+      status: 'unavailable'
+    })
+  }
   return (
     <UsageRosterPanel
       // Why: a WSL distro's accounts are managed on this device, so its rows stay actionable.
@@ -42,7 +53,8 @@ export function StatusBarUsageMenuPanel({
         remoteOwner.environmentId !== null ||
         remoteOwner.wslDistro !== undefined
       }
-      providers={rosterProviders}
+      geminiBudget={controller.geminiBudget}
+      providers={providers}
       display={usagePercentageDisplay}
       machine={usageMachine}
       statusBarUsageMode={statusBarUsageMode}
@@ -87,6 +99,7 @@ export function StatusBarUsageMenuPanel({
           return (
             <AntigravitySwitcherMenu
               antigravity={p}
+              budget={controller.geminiBudget}
               ownerUsage={ownerUsage}
               asSubmenu
               triggerContent={rowNode}

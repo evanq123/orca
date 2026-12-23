@@ -81,12 +81,11 @@ export class AcpStructuredLane {
 
   constructor(private readonly deps: AcpStructuredLaneDeps) {
     this.logger = neverThrowingStructuredAgentSessionLogger(deps.logger)
-    this.requestIdentity = createLegacyProviderTimelineIdentityScheme({
-      agent: deps.agent,
-      sessionId: deps.sessionId
-    })
+    const identity = { agent: deps.agent, sessionId: deps.sessionId }
+    this.requestIdentity = createLegacyProviderTimelineIdentityScheme(identity)
     this.translator = new AcpTimelineTranslator({
       sessionId: deps.providerSessionId,
+      agent: deps.agent,
       dialect: deps.dialect,
       agentName: deps.agentName,
       onTextDropped: (drop) => this.reportTextDrop(drop),
@@ -95,8 +94,7 @@ export class AcpStructuredLane {
     })
     this.assembler = createProviderTimelineAssembler({
       sink: deps.sink,
-      sessionId: deps.sessionId,
-      agent: deps.agent,
+      ...identity,
       generation: deps.generation,
       ...(deps.requestGeneration ? { requestGeneration: deps.requestGeneration } : {}),
       namespace: deps.providerSessionId

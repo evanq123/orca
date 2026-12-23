@@ -16,6 +16,10 @@ import type { UsageReadingsSnapshot } from '../../../shared/agent-usage/rate-lim
 import type { PreloadApi } from '../../api-types'
 
 export const rateLimitsApi = {
+  getGeminiBudget: () => ipcRenderer.invoke('rateLimits:geminiBudget'),
+  manageGeminiBudget: (action, config) =>
+    ipcRenderer.invoke('rateLimits:manageGeminiBudget', action, config),
+  onGeminiBudgetChanged: (listener) => subscribeToIpc('rateLimits:geminiChanged', () => listener()),
   get: (): Promise<RateLimitState> => ipcRenderer.invoke('rateLimits:get'),
   getReadings: (hostId?: string): Promise<UsageReadingsSnapshot> =>
     ipcRenderer.invoke('rateLimits:getReadings', hostId),

@@ -1,3 +1,5 @@
+import { monthlyBudgetLabel } from './GeminiBudgetStatus'
+import type { BudgetView } from '../../../../../shared/agent-usage/gemini-budget'
 import React from 'react'
 import { ChevronRight } from 'lucide-react'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
@@ -220,6 +222,7 @@ export function UsageRow({
 
 /** Render one usage row per provider; hosts can wrap rows with account controls or detail menus. */
 export function UsageRosterPanel({
+  geminiBudget,
   providers,
   display,
   statusBarUsageMode,
@@ -236,6 +239,7 @@ export function UsageRosterPanel({
   machine,
   renderRow
 }: {
+  geminiBudget?: BudgetView
   providers: ProviderRateLimits[]
   display: UsagePercentageDisplay
   machine?: UsageMachineView
@@ -315,7 +319,14 @@ export function UsageRosterPanel({
       <div className="border-t border-border/70" />
       {sorted.map((p) => {
         const hasAnyWindow = hasUsageData(p)
-        const state = getUsageRosterRowState(p, hasAnyWindow, t, statusBarUsageMode)
+        const keyBudget =
+          p.provider === 'antigravity' &&
+          p.usageMetadata?.chatBilledMethod === 'gemini-api-key' &&
+          geminiBudget &&
+          geminiBudget.status !== 'off'
+        const state: UsageRosterRowState = keyBudget
+          ? { kind: 'unavailable', statusLabel: monthlyBudgetLabel(geminiBudget) }
+          : getUsageRosterRowState(p, hasAnyWindow, t, statusBarUsageMode)
         const showSignInAction =
           actionsAvailable && state.kind === 'sign-in' && canSignIn(p.provider)
         const noteId = state.note ? `${panelId}-note-${p.provider}` : undefined

@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { translate } from '@/i18n/i18n'
-import { useAntigravityChatAuthDetection } from '@/runtime/provider-accounts/sign-in/antigravity-chat-auth-detection'
+import {
+  refreshAntigravityChatAuthDetection,
+  useAntigravityChatAuthDetection
+} from '@/runtime/provider-accounts/sign-in/antigravity-chat-auth-detection'
 import { callAntigravityChatAuthConfig } from '@/runtime/provider-accounts/sign-in/runtime-antigravity-accounts-client'
 import { useStructuredAgentSessionHostCapabilityState } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
 import {
@@ -19,6 +22,7 @@ export type AntigravityChatAuthMethod = AntigravityChatAuthConfig['method']
 export type AntigravityChatAuth = {
   /** The methods besides a Google account this host's chats can sign in with; empty on older hosts. */
   otherMethods: readonly AntigravityChatAuthMethod[]
+  detection?: ReturnType<typeof useAntigravityChatAuthDetection>
   gateway: boolean
   /** The host's saved method; null until read, or when the read failed. */
   config: AntigravityChatAuthConfig | null
@@ -159,6 +163,7 @@ export function useAntigravityChatAuth(
           if (session.current.key === started.key) {
             reads.current++
             setRead({ key, config: next, error: null })
+            void refreshAntigravityChatAuthDetection(owner, { force: true })
             applied.current()
           }
           return current()
@@ -180,6 +185,11 @@ export function useAntigravityChatAuth(
   )
 
   const current = read?.key === key ? read : null
+  useEffect(() => {
+    if (supported && detection?.method) {
+      setAttempt((value) => value + 1)
+    }
+  }, [supported, detection?.method])
   // A form opens only on the saved method, so it never saves over a project it hasn't read.
   return {
     otherMethods:
@@ -188,11 +198,17 @@ export function useAntigravityChatAuth(
           ? ['oauth-business', 'gemini-api-key', 'agent-platform']
           : ['oauth-business']
         : [],
+    detection,
     gateway: Boolean(detection?.gateway?.available),
     config: supported ? (current?.config ?? null) : null,
     skipsGoogleLogin: supported && chatsSkipGoogleLogin(current?.config ?? null),
     error: supported ? (current?.error ?? null) : null,
-    retry: () => setAttempt((value) => value + 1),
+    retry: () => {
+      setAttempt((value) => value + 1)
+      if (supported) {
+        void refreshAntigravityChatAuthDetection(owner, { force: true })
+      }
+    },
     pending: saving === key,
     save,
     editing: supported && editing?.key === key ? editing.method : null,

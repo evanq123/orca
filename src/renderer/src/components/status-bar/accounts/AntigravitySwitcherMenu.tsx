@@ -1,3 +1,5 @@
+import { AntigravityHostMenu } from './AntigravityHostMenu'
+import type { BudgetView } from '../../../../../shared/agent-usage/gemini-budget'
 import React, { useCallback, useState } from 'react'
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
@@ -42,6 +44,7 @@ import { appStoreActions } from '@/store/actions'
 const noop = (): void => {}
 
 type AntigravitySwitcherProps = {
+  budget?: BudgetView
   antigravity: ProviderRateLimits
   ownerUsage: OwnerUsageRateLimits
   asSubmenu?: boolean
@@ -122,6 +125,14 @@ export function AntigravitySwitcherMenu(props: AntigravitySwitcherProps): React.
     )
   }
   const runtimeTarget = resolveAntigravityTarget(owner, props.ownerUsage)
+  if (
+    owner.target.kind === 'local' &&
+    runtimeTarget.runtime === 'host' &&
+    !isWebClientLocation() &&
+    !props.antigravity.usageMetadata?.unverifiableOwner
+  ) {
+    return <AntigravityHostMenu {...props} />
+  }
   const targetKey = `${runtimeTarget.runtime}:${runtimeTarget.wslDistro ?? ''}`
   return (
     <AntigravitySwitcherForOwner
@@ -149,7 +160,6 @@ function AntigravitySwitcherForOwner({
   const [isSwitching, setIsSwitching] = useState(false)
   const openSettingsTarget = appStoreActions.openSettingsTarget
   const openSettingsPage = appStoreActions.openSettingsPage
-  const fetchInactiveAntigravityAccountUsage = appStoreActions.fetchInactiveAntigravityAccountUsage
 
   const targetRuntime = runtimeTarget.runtime
   const darwinUsageMenu = isLocalDarwinDesktopHost(owner, runtimeTarget)
@@ -178,21 +188,6 @@ function AntigravitySwitcherForOwner({
     open ? streamActiveId : null,
     () => void refresh({ fresh: true, quiet: true }),
     darwinUsageMenu && !open
-  )
-
-  const handleOpenChange = useCallback(
-    (nextOpen: boolean): void => {
-      setOpen(nextOpen)
-      if (
-        nextOpen &&
-        owner.target.kind === 'local' &&
-        targetRuntime === 'host' &&
-        !darwinUsageMenu
-      ) {
-        void fetchInactiveAntigravityAccountUsage()
-      }
-    },
-    [darwinUsageMenu, fetchInactiveAntigravityAccountUsage, owner.target.kind, targetRuntime]
   )
 
   const openAccountSettings = useCallback((): void => {
@@ -374,7 +369,7 @@ function AntigravitySwitcherForOwner({
         ) : undefined
       }
       open={open}
-      onOpenChange={handleOpenChange}
+      onOpenChange={setOpen}
     >
       {rows.length > 0 ? (
         <AccountSwitchSection
