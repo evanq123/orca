@@ -185,14 +185,24 @@ export function agentPickerUsesComposerModelMenu(
 }
 
 export function agentPickerModelFromCatalogModel(model: CatalogModel): AgentPickerModel {
+  const effortOption = model.options.find(
+    (option) => option.id === 'effort' && option.kind.type === 'select'
+  )
+  const defaultEffort =
+    effortOption?.kind.type === 'select' && effortOption.kind.defaultValue
+      ? effortOption.kind.defaultValue
+      : model.declaredDefaultEffort || undefined
   return {
     id: model.id,
     label: model.label,
     description: model.description,
     isDefault: model.isDefault === true,
-    efforts: model.options.flatMap((option) =>
-      option.id === 'effort' && option.kind.type === 'select' ? option.kind.choices : []
-    )
+    ...(model.contextWindowTokens ? { contextWindowTokens: model.contextWindowTokens } : {}),
+    ...(defaultEffort ? { defaultEffort } : {}),
+    ...(model.declaredDefaultEffort !== undefined
+      ? { declaredDefaultEffort: model.declaredDefaultEffort }
+      : {}),
+    efforts: effortOption?.kind.type === 'select' ? effortOption.kind.choices : []
   }
 }
 

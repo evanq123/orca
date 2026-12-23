@@ -10,7 +10,9 @@ import {
   GrokIcon,
   KiloIcon,
   OmpIcon,
+  OpenClaudeIcon,
   OpenCodeIcon,
+  OpenCodexIcon,
   PiIcon
 } from './agent-icon-glyphs'
 import { AGENT_FAVICON_ASSETS } from './agent-favicon-assets'
@@ -34,8 +36,14 @@ export function AgentIcon({
   if (agent === 'claude' || agent === 'claude-agent-teams') {
     return <ClaudeIcon size={size} className={className} monochrome={monochrome} />
   }
+  if (agent === 'openclaude') {
+    return <OpenClaudeIcon size={size} className={className} monochrome={monochrome} />
+  }
   if (agent === 'codex') {
     return <OpenAIIcon size={size} className={className} />
+  }
+  if (agent === 'opencodex') {
+    return <OpenCodexIcon size={size} className={className} monochrome={monochrome} />
   }
   if (agent === 'droid') {
     return <DroidIcon size={size} className={mutedClass} />

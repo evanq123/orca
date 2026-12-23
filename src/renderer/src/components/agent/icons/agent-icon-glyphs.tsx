@@ -200,6 +200,83 @@ export function OpenCodeIcon({
   )
 }
 
+export function OpenClaudeIcon({
+  size = 14,
+  className,
+  monochrome = false
+}: {
+  size?: number
+  className?: string
+  monochrome?: boolean
+}): React.JSX.Element {
+  // Open-ring terracotta badge with open spark: visually distinct from Anthropic’s solid Claude icon.
+  const accent = monochrome ? 'currentColor' : '#D97757'
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden
+      className={cn(monochrome && 'text-current', className)}
+    >
+      <path
+        d="M17.6 6.4A8.2 8.2 0 1 0 17.6 17.6"
+        stroke={accent}
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
+      <path
+        d="M12 7.2V16.8M7.2 12H16.8M8.8 8.8L15.2 15.2M15.2 8.8L8.8 15.2"
+        stroke={accent}
+        strokeWidth="1.75"
+        strokeLinecap="round"
+      />
+      <circle cx="19.2" cy="12" r="1.8" fill={accent} />
+    </svg>
+  )
+}
+
+export function OpenCodexIcon({
+  size = 14,
+  className,
+  monochrome = false
+}: {
+  size?: number
+  className?: string
+  monochrome?: boolean
+}): React.JSX.Element {
+  // Open-ring emerald badge with open code brackets: visually distinct from OpenAI’s closed Codex knot.
+  const accent = monochrome ? 'currentColor' : '#10B981'
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden
+      className={cn(monochrome && 'text-current', className)}
+    >
+      <path
+        d="M17.6 6.4A8.2 8.2 0 1 0 17.6 17.6"
+        stroke={accent}
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
+      <path
+        d="M10.4 9.1L7.5 12L10.4 14.9M13.6 9.1L16.5 12L13.6 14.9"
+        stroke={accent}
+        strokeWidth="2.1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="19.2" cy="12" r="1.8" fill={accent} />
+    </svg>
+  )
+}
+
 export function AgentLetterIcon({
   letter,
   size = 14,

@@ -1,5 +1,4 @@
 import { getCatalogPlatform } from './agent-catalog-platform'
-import openClaudeLogoUrl from '../../../../../resources/openclaude-logo.png?url'
 import {
   getTuiAgentLaunchCommand,
   TUI_AGENT_CONFIG
@@ -26,14 +25,18 @@ export function primaryAgentCatalogEntries(): AgentCatalogEntry[] {
       id: 'openclaude',
       label: translate('auto.lib.agent.catalog.a5fc0cb622', 'OpenClaude'),
       cmd: 'openclaude',
-      // Crop OpenClaude’s official padded favicon so the mark remains legible at 12px.
-      iconUrl: openClaudeLogoUrl,
       homepageUrl: 'https://openclaude.gitlawb.com/'
     },
     {
       id: 'codex',
       label: translate('auto.lib.agent.catalog.760bc6883d', 'Codex'),
       cmd: 'codex',
+      homepageUrl: 'https://github.com/openai/codex'
+    },
+    {
+      id: 'opencodex',
+      label: 'OpenCodex',
+      cmd: 'opencodex',
       homepageUrl: 'https://github.com/openai/codex'
     },
     {

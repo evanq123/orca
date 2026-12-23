@@ -3,6 +3,10 @@ import {
   type CommitMessageAgentSpec
 } from '../../../source-control/ai/generation/commit-message-agent-spec'
 import { GROK_MODEL_LIST_ARGS, parseGrokModelList } from './grok-model-list-probe'
+import {
+  LLM_WORKSPACE_MODEL_LIST_ARGS,
+  parseLlmWorkspaceModels
+} from '../catalog-providers/agent-session-option-catalog-llm-workspace'
 import { OMP_MODEL_LIST_ARGS, parseOmpModelList } from './omp-model-list-probe'
 import type { TuiAgent } from '../../../agent-launch/catalog/tui-agent'
 
@@ -39,6 +43,32 @@ const MODEL_DISCOVERY_ONLY_SPECS: Partial<Record<TuiAgent, AgentModelProbeSpec>>
       parse: parseOmpModelList
     },
     // No OMP model is universal; use discovered first row when a default is required.
+    models: [],
+    defaultModelId: ''
+  },
+  openclaude: {
+    id: 'openclaude',
+    label: 'OpenClaude',
+    binary: 'openclaude',
+    modelSource: 'dynamic',
+    modelDiscovery: {
+      binary: 'openclaude',
+      args: [...LLM_WORKSPACE_MODEL_LIST_ARGS],
+      parse: parseLlmWorkspaceModels
+    },
+    models: [],
+    defaultModelId: ''
+  },
+  opencodex: {
+    id: 'opencodex',
+    label: 'OpenCodex',
+    binary: 'opencodex',
+    modelSource: 'dynamic',
+    modelDiscovery: {
+      binary: 'opencodex',
+      args: [...LLM_WORKSPACE_MODEL_LIST_ARGS],
+      parse: parseLlmWorkspaceModels
+    },
     models: [],
     defaultModelId: ''
   }

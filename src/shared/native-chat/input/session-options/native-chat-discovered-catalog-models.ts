@@ -1,4 +1,8 @@
 import { createClaudeCatalogOptions } from '../../../agent-session/options/catalog-providers/agent-session-option-catalog-claude-codex'
+import {
+  createLlmWorkspaceCatalogOptions,
+  isLlmWorkspaceAgent
+} from '../../../agent-session/options/catalog-providers/agent-session-option-catalog-llm-workspace'
 import { optionCatalogAgent } from '../../../agent-session/options/option-catalog-agent'
 import {
   getAgentSessionOptionCatalog,
@@ -27,11 +31,14 @@ export function catalogModelsFromModelDiscovery(
   result: NativeChatModelDiscoveryResult
 ): CatalogModel[] | null {
   const isClaude = optionCatalogAgent(agent) === 'claude'
+  const isWorkspaceHarness = isLlmWorkspaceAgent(agent)
   if (
     !result.success ||
     result.models.length === 0 ||
     // Static fallback lists cannot stand in for the host's authoritative inventory.
-    ((isClaude || getAgentSessionOptionCatalog(agent)?.discoveredModelsAreAuthoritative) &&
+    ((isClaude ||
+      isWorkspaceHarness ||
+      getAgentSessionOptionCatalog(agent)?.discoveredModelsAreAuthoritative) &&
       result.catalogOrigin !== 'probe')
   ) {
     return null
@@ -43,12 +50,19 @@ export function catalogModelsFromModelDiscovery(
     ...(model.isDefault ? { isDefault: true as const } : {}),
     ...(model.contextWindowTokens ? { contextWindowTokens: model.contextWindowTokens } : {}),
     ...(model.resolvedModel ? { resolvedModel: model.resolvedModel } : {}),
+    ...(model.defaultThinkingLevel ? { declaredDefaultEffort: model.defaultThinkingLevel } : {}),
     options: isClaude
       ? createClaudeCatalogOptions({
           effortLevelIds: model.thinkingLevels?.map(({ id }) => id) ?? [],
           supportsFastMode: model.supportsFastMode
         })
-      : []
+      : isWorkspaceHarness
+        ? createLlmWorkspaceCatalogOptions({
+            agent,
+            effortLevelIds: model.thinkingLevels?.map(({ id }) => id) ?? [],
+            defaultEffort: model.defaultThinkingLevel
+          })
+        : []
   }))
 }
 
@@ -58,7 +72,7 @@ export function mergeDiscoveredCatalogModels(
   catalog: AgentSessionOptionCatalog,
   discovered: readonly CatalogModel[]
 ): CatalogModel[] {
-  if (optionCatalogAgent(agent) === 'claude') {
+  if (optionCatalogAgent(agent) === 'claude' || isLlmWorkspaceAgent(agent)) {
     return [...discovered]
   }
   return catalog.discoveredModelsAreAuthoritative

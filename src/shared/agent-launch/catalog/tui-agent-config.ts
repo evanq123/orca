@@ -71,6 +71,8 @@ const TUI_AGENT_CONFIG_SOURCE: Record<TuiAgent, TuiAgentConfigSource> = {
     draftPasteReadyTimeoutMs: 20_000,
     submitRetryDelayMs: 1200
   },
+  // prettier-ignore
+  opencodex: { detectCmd: 'opencodex', promptInjectionMode: 'argv', argvPromptSeparator: '--', windowsInputRecordPasteNewline: 'alt-enter', draftPasteReadySignal: 'codex-composer-prompt', draftPasteReadyTimeoutMs: 20_000, submitRetryDelayMs: 1200 },
   autohand: { detectCmd: 'autohand', promptInjectionMode: 'stdin-after-start' },
   ante: {
     detectCmd: 'ante',

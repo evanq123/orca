@@ -9,6 +9,7 @@ export const SKILLS_CLI_AGENT_KEY_BY_TUI_AGENT = {
   // Follow native-chat skillSourceOwner (claude); Orca’s direct installer separately targets .openclaude roots.
   openclaude: 'claude-code',
   codex: 'codex',
+  opencodex: null,
   autohand: 'autohand-code',
   opencode: 'opencode',
   opencode2: 'opencode',
