@@ -297,5 +297,18 @@ describe('LLM workspace harness option catalogs', () => {
     const hermesModels = workspaceAcpModels('hermes', matrixJson)
     expect(hermesModels[1].efforts.map((e) => e.value)).toEqual(['none', 'medium', 'thinking'])
     expect(hermesModels[1].defaultEffort).toBe('thinking')
+
+    const openClaudeModels = workspaceAcpModels('openclaude', matrixJson)
+    expect(openClaudeModels[0].efforts.map((e) => e.value)).toEqual([
+      'none',
+      'minimal',
+      'low',
+      'medium',
+      'high',
+      'xhigh'
+    ])
+    expect(openClaudeModels[0].defaultEffort).toBe('high')
+    expect(openClaudeModels[1].efforts.map((e) => e.value)).toEqual(['none', 'medium', 'thinking'])
+    expect(openClaudeModels[1].defaultEffort).toBe('thinking')
   })
 })

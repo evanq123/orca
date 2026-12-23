@@ -295,9 +295,7 @@ export function workspaceAcpModels(
         ? 'default'
         : id
   return parseLlmWorkspaceModels(stdout).map((model) => {
-    const levels = (model.thinkingLevels ?? []).filter(
-      ({ id }) => agent !== 'openclaude' || ['low', 'medium', 'high', 'xhigh', 'max'].includes(id)
-    )
+    const levels = model.thinkingLevels ?? []
     return {
       id: model.id,
       label: model.label,

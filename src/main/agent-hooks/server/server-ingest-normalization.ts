@@ -177,7 +177,10 @@ export abstract class AgentHookServerIngestNormalization extends AgentHookServer
     const previousActiveCron = this.state.claudeActiveSessionCronPaneKeys.has(paneKey)
     const event = normalizeHookPayload(this.state, source, body, this.env, { isReplay })
     const transcriptPath = event?.providerSession?.transcriptPath
-    if (transcriptPath) {
+    if (
+      transcriptPath &&
+      (source !== 'claude' || this.claudeHookAgent(body, paneKey) !== 'openclaude')
+    ) {
       // A wrapper's CLAUDE_CONFIG_DIR is only visible here; History scans it too (#23505).
       getClaudeObservedConfigDirs()?.observeTranscriptPath(transcriptPath)
     }

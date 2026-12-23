@@ -297,6 +297,17 @@ it('separates OpenClaude and Claude on their shared live and replay route', asyn
   expect(server.getStatusSnapshotForPane(FRESH_PANE)).toEqual([])
   choose('claude')
   await replay('openclaude')
+  await server.replay({
+    ...buildBody(
+      {
+        ...prompt('openclaude-managed'),
+        transcript_path: '/fixture/.runtime/clients/openclaude/projects/p/s.jsonl'
+      },
+      { paneKey: FRESH_PANE, tabId: 'tab-fresh' }
+    ),
+    source: 'claude',
+    receivedAt: START
+  })
   expect(server.getStatusSnapshotForPane(FRESH_PANE)).toEqual([])
   await postHookEvent(server, { ...open, payload: prompt('denied') })
   await postHookEvent(server, claude)

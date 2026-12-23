@@ -122,7 +122,7 @@ export abstract class AgentHookServerTmuxStatus extends AgentHookServerOpenCodeB
   }
 
   // OpenClaude shares Claude's route. Replay can precede restoration of the terminal title.
-  private claudeHookAgent(body: unknown, paneKey?: string) {
+  protected claudeHookAgent(body: unknown, paneKey?: string) {
     if (!isRecord(body)) {
       return undefined
     }
@@ -131,11 +131,11 @@ export abstract class AgentHookServerTmuxStatus extends AgentHookServerOpenCodeB
         ? parseHookPayloadForPrefetch(body, body.payload)
         : body.payload
     if (isRecord(payload) && typeof payload.transcript_path === 'string') {
-      const home = /(?:^|[\\/])\.(openclaude|claude)[\\/]projects[\\/]/i.exec(
-        payload.transcript_path
-      )
-      if (home) {
-        return home[1].toLowerCase() === 'openclaude' ? 'openclaude' : 'claude'
+      if (/(?:^|[\\/])\.?openclaude[\\/]projects[\\/]/i.test(payload.transcript_path)) {
+        return 'openclaude'
+      }
+      if (/(?:^|[\\/])\.claude[\\/]projects[\\/]/i.test(payload.transcript_path)) {
+        return 'claude'
       }
     }
     const paneAgent = paneKey ? this.hookPaneAgent?.(paneKey) : undefined
