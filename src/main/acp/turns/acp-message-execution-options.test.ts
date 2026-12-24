@@ -459,3 +459,85 @@ it('switches Copilot Build/Plan interactionMode via mode without disturbing allo
   expect(writes).toEqual([`mode=${planMode}`, `mode=${agentMode}`])
   expect(options.reportedPermissionMode(copilotSpec.permissionModeConfig?.values)).toBe('auto')
 })
+
+it('keeps OpenClaude permissions through Plan and sends its Ultracode tier', async () => {
+  const spec = acpLaunchSpecFor('openclaude')!
+  const options = new AcpStructuredOptions(spec.dialect)
+  const MODEL = 'maxq/vllm/qwen4-35b-a3b-fp8'
+  const state = { effort: 'high', ultracode: 'off', mode: 'bypassPermissions' }
+  const select = (id: string, category: string, currentValue: string, values: string[]) => ({
+    id,
+    name: id,
+    category,
+    type: 'select' as const,
+    currentValue,
+    options: values.map((value) => ({ value, name: value }))
+  })
+  const config = (): SessionConfigOption[] => [
+    select('model', 'model', MODEL, [MODEL]),
+    select('effort', 'thought_level', state.effort, ['low', 'high', 'xhigh']),
+    select('ultracode', 'model_config', state.ultracode, ['on', 'off']),
+    select('mode', 'mode', state.mode, [
+      'default',
+      'acceptEdits',
+      'auto',
+      'bypassPermissions',
+      'plan'
+    ])
+  ]
+  options.adoptSession({ configOptions: config() }, 'new')
+  const writes: string[] = []
+  const connection = {
+    setConfigOption: async (configId: string, value: string) => {
+      writes.push(`${configId}=${value}`)
+      if (configId === 'effort') {
+        // The patched adapter maps the tier onto xhigh plus its flag; any other level leaves it.
+        state.ultracode = value === 'ultracode' ? 'on' : 'off'
+        state.effort = value
+      } else if (configId === 'mode') {
+        state.mode = value
+      }
+      return { configOptions: config() }
+    },
+    setModel: async () => ({})
+  }
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: option application reads only spec and options
+  const session = { spec, options } as AcpStructuredSession
+  const setOption = async (key: string, value: string): Promise<void> => {
+    options.notePick(key)
+    await writeAcpSessionOption(connection, options, options.write(key, value)!, {
+      agent: spec.agent,
+      timeoutMs: 1000,
+      key,
+      value
+    })
+  }
+  const values = spec.permissionModeConfig?.values
+  const send = (requested: Parameters<typeof applyAcpMessageOptions>[1]) =>
+    applyAcpMessageOptions(session, requested, setOption, () => true)
+
+  // Build leaves the picked permission mode alone.
+  await expect(send({ interactionMode: 'default' })).resolves.toBe(true)
+  expect(writes).toEqual([])
+  // Plan replaces it on the agent but keeps reporting it, without auto-approval.
+  await expect(send({ interactionMode: 'plan' })).resolves.toBe(true)
+  expect(options.inSharedPlan()).toBe(true)
+  expect(options.reportedPermissionMode(values)).toBe('full-access')
+  // Build restores it.
+  await expect(send({ interactionMode: 'default' })).resolves.toBe(true)
+  expect(options.inSharedPlan()).toBe(false)
+  expect(writes).toEqual(['mode=plan', 'mode=bypassPermissions'])
+
+  expect(options.offersEffort('ultracode')).toBe(true)
+  await expect(send({ effort: 'ultracode' })).resolves.toBe(true)
+  expect(options.read().current.effort).toBe('ultracode')
+  // A model switch reseeds the option at xhigh while the toggle stays on: still the tier,
+  // and picking plain xhigh still writes to leave Ultracode instead of treating xhigh as satisfied.
+  state.effort = 'xhigh'
+  options.adoptConfigOptions(config())
+  expect(options.read().current.effort).toBe('ultracode')
+  await expect(send({ effort: 'xhigh' })).resolves.toBe(true)
+  expect(options.read().current.effort).toBe('xhigh')
+  expect(state.ultracode).toBe('off')
+  expect(writes.slice(2)).toEqual(['effort=ultracode', 'effort=xhigh'])
+})

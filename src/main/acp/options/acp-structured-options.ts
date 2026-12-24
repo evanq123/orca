@@ -1,4 +1,5 @@
 import { acpEffortOption, acpSelectByCategory, acpWithCurrentMode } from './acp-select-choices'
+import { AcpSharedPlanMode } from './acp-shared-plan-mode'
 import * as menu from './acp-model-menu'
 export type { AcpOptionWrite } from './acp-model-menu'
 import { acpInitializeForkSupport } from '../capabilities/acp-fork-support'
@@ -24,7 +25,9 @@ import type {
 type SelectOption = Extract<SessionConfigOption, { type: 'select' }>
 
 export class AcpStructuredOptions {
-  constructor(readonly dialect: AcpDialect = {}) {}
+  constructor(readonly dialect: AcpDialect = {}) {
+    this.sharedPlan = new AcpSharedPlanMode(dialect, () => this.configOptions)
+  }
 
   private forkSupport: AgentSessionOptionsResult['forkSupport'] = 'unknown'
   /** As the agent last reported them; replace through `adoptConfigOptions`. */
@@ -51,6 +54,8 @@ export class AcpStructuredOptions {
   // What a launch-line or model-command selection resolved to. The agent never echoes the raw
   // selector, so a concrete change away from this retires it; ordinary control proof never does.
   private selectorProof: Readonly<Record<string, string | undefined>> | null = null
+  // Where Plan is a value of the permission option: tracks the permission mode it replaced.
+  private readonly sharedPlan: AcpSharedPlanMode
 
   // Native controls a withdrawn send stopped waiting for; their call deadline bounds each one.
   private readonly unsettled = new Set<Promise<unknown>>()
@@ -99,6 +104,7 @@ export class AcpStructuredOptions {
     this.appliedInput.clear()
     this.unobservedCurrent.clear()
     this.selectorProof = null
+    this.sharedPlan.reset()
   }
 
   /** The session runs a model the launch line applied, so sends need not write it again. */
@@ -162,6 +168,9 @@ export class AcpStructuredOptions {
     if (
       !opt ||
       opt.currentValue !== write.value ||
+      (key === 'effort' &&
+        this.currentValues().effort === menu.ACP_ULTRACODE_EFFORT &&
+        value !== menu.ACP_ULTRACODE_EFFORT) ||
       this.dialect.invalidOptionValue?.(key, opt.currentValue)
     ) {
       return false
@@ -186,6 +195,7 @@ export class AcpStructuredOptions {
 
   adoptCurrentMode(modeId: string): void {
     this.configOptions = acpWithCurrentMode(this.configOptions, modeId) ?? this.configOptions
+    this.sharedPlan.note()
   }
 
   notePick(key: string): void {
@@ -198,6 +208,7 @@ export class AcpStructuredOptions {
     }
     const applied = this.dialect.requiresModelWrite ? this.appliedInput.get('model') : undefined
     this.configOptions = configOptions
+    this.sharedPlan.note()
     if (
       applied &&
       this.currentValues().model !== (this.dialect.chatModelIds?.get(applied) ?? applied)
@@ -273,16 +284,20 @@ export class AcpStructuredOptions {
     menu.acpEffortAvailability(this.dialect, this.configOptions, this.models, value).refuses
 
   write = (key: string, value: string): menu.AcpOptionWrite | null =>
-    menu.resolveAcpOptionWrite(this.dialect, this.configOptions, this.models, key, value)
+    key === 'interactionMode' && value !== 'plan' && this.dialect.planSharesPermissionMode
+      ? this.sharedPlan.leaveWrite()
+      : menu.resolveAcpOptionWrite(this.dialect, this.configOptions, this.models, key, value)
+
+  /** Whether the agent runs Plan as a value of its permission option. */
+  inSharedPlan = (): boolean => this.sharedPlan.active()
 
   /** Unrunnable Plan is refused, unrunnable Build skipped; only Orca's confirmed write proves the mode. */
-  needsInteractionMode(value: string): boolean {
-    const write = this.write('interactionMode', value)
-    return write?.method === 'config'
-      ? this.appliedInput.get('interactionMode') !== value ||
-          this.select('mode')?.currentValue !== write.value
-      : value === 'plan'
-  }
+  needsInteractionMode = (value: string): boolean =>
+    this.sharedPlan.needsInteractionMode(
+      this.models,
+      this.appliedInput.get('interactionMode'),
+      value
+    )
 
   /** Native choices never establish an unobserved model's capability or configured default. */
   read = () =>
@@ -315,29 +330,17 @@ export class AcpStructuredOptions {
     return { ...this.read().current, reportedPermissionMode: this.reportedPermissionMode(values) }
   }
 
-  reportedPermissionMode(
+  reportedPermissionMode = (
     values: Readonly<Partial<Record<string, string>>> | undefined
-  ): string | null {
-    if (!values) {
-      return this.applied.get('permissionMode') ?? null
-    }
-    const current = this.select(this.permissionCategory())?.currentValue
-    return current
-      ? (Object.entries(values).find(([, value]) => value === current)?.[0] ?? null)
-      : null
-  }
+  ): string | null =>
+    this.sharedPlan.reportedPermissionMode(values, this.applied.get('permissionMode'))
 
   // Match the mode category rather than assuming an agent's config ID.
-  modeConfigId = (): string => this.select('mode')?.id ?? 'mode'
+  modeConfigId = (): string => this.sharedPlan.modeConfigId()
 
-  private permissionCategory = (): string => this.dialect.permissionConfig?.category ?? 'mode'
+  permissionConfigId = (): string => this.sharedPlan.permissionConfigId()
 
-  permissionConfigId = (): string =>
-    this.select(this.permissionCategory())?.id ?? this.dialect.permissionConfig?.defaultId ?? 'mode'
-
-  hasPermissionConfigOption = (): boolean =>
-    this.select(this.permissionCategory()) !== null ||
-    this.idSelect(this.dialect.permissionConfig?.defaultId) !== null
+  hasPermissionConfigOption = (): boolean => this.sharedPlan.hasPermissionConfigOption()
 
   concreteModelId = (): string | undefined => {
     const { model, effort } = this.currentValues()

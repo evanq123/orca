@@ -25,6 +25,7 @@ import {
   agentPermissionHasTerminalChoice
 } from '../../../agent-launch/permissions/tui-agent-permission-choice'
 import { isTuiAgent } from '../../../agent-launch/catalog/tui-agent-config'
+import { isChatOnlyEffort } from '../../../agent-launch/choices/chat-only-effort'
 import {
   quoteStartupArg,
   tokenizeStartupCommand
@@ -215,7 +216,7 @@ function resolveModelOptionLaunch(
     const value = modelValues[option.id]
     if (
       value === undefined ||
-      (agent === 'claude' && option.id === 'effort' && value === 'ultracode')
+      (option.id === 'effort' && typeof value === 'string' && isChatOnlyEffort(agent, value))
     ) {
       continue
     }

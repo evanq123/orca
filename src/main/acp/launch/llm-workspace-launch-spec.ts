@@ -16,7 +16,19 @@ export function workspaceChatSpec(agent: LlmWorkspaceAgent): AcpLaunchSpec {
     args: ({ model }) => ['--llmctl-acp', ...(model ? ['--model', model] : [])],
     launchesWithModel: true,
     env: {},
-    dialect: { needsModelList: true, compactCommand: '/compact' },
+    dialect: {
+      needsModelList: true,
+      compactCommand: '/compact',
+      // The Claude adapter exposes Plan as a value of its permission mode option and an
+      // Ultracode toggle; declaring them offers /plan and the Ultracode effort tier.
+      ...(claude
+        ? {
+            interactionModes: { default: 'default', plan: 'plan' },
+            planSharesPermissionMode: true as const,
+            ultracodeConfigId: 'ultracode'
+          }
+        : {})
+    },
     loginCommand: [],
     account: directoryAccountBinding(variable, (home, env) =>
       env.LLM_WORKSPACE

@@ -1,4 +1,5 @@
 import { isTuiAgent } from '../catalog/tui-agent-config'
+import { isChatOnlyEffort } from './chat-only-effort'
 import { isAgentSessionOptions } from '../../agent-session/lifecycle/agent-session-record'
 import type { TuiAgent } from '../catalog/tui-agent'
 import type { AgentPermissionChoice } from '../permissions/tui-agent-permission-choice'
@@ -16,10 +17,11 @@ export function terminalAgentChoices(
   agent: TuiAgent,
   choices: AgentDedicatedChoices
 ): AgentDedicatedChoices {
-  if (agent !== 'claude' || choices.options?.effort !== 'ultracode') {
+  const effort = choices.options?.effort
+  if (effort === undefined || !isChatOnlyEffort(agent, effort)) {
     return choices
   }
-  const { effort: _chatEffort, ...options } = choices.options
+  const { effort: _chatEffort, ...options } = choices.options ?? {}
   return { ...choices, options }
 }
 

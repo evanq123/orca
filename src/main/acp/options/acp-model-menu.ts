@@ -88,6 +88,51 @@ export function acpModelMenuModels(input: {
   })
 }
 
+/** The effort value Orca picks for the agent's Ultracode tier. */
+export const ACP_ULTRACODE_EFFORT = 'ultracode'
+
+/** The agent's Ultracode tier: offered while its toggle is listed and the running model takes
+ *  xhigh, and on while that toggle is on. */
+function acpUltracodeTier(
+  dialect: Pick<AcpDialect, 'ultracodeConfigId'>,
+  configOptions: readonly SessionConfigOption[],
+  effortOption: SelectOption | null
+): { offered: boolean; on: boolean } {
+  const id = dialect.ultracodeConfigId
+  const toggle = id ? configOptions.find((entry) => entry.id === id) : undefined
+  const offered = Boolean(
+    toggle &&
+    effortOption &&
+    acpSelectChoices(effortOption).some((choice) => choice.value === 'xhigh')
+  )
+  const on =
+    toggle?.type === 'select' ? toggle.currentValue === 'on' : toggle?.currentValue === true
+  return { offered, on: offered && on }
+}
+
+/** The agent's Ultracode toggle adds its effort tier, for the running model only. */
+export function withUltracodeEffort<
+  T extends Pick<AgentSessionOptionsResult, 'models' | 'current'>
+>(menu: T, offered: boolean): T {
+  if (!offered) {
+    return menu
+  }
+  return {
+    ...menu,
+    models: menu.models.map((model) =>
+      model.id === menu.current.model && model.efforts.some(({ value }) => value === 'xhigh')
+        ? {
+            ...model,
+            chatEfforts: [
+              ...(model.chatEfforts ?? []),
+              { value: ACP_ULTRACODE_EFFORT, label: 'Ultracode' }
+            ]
+          }
+        : model
+    )
+  }
+}
+
 /** The agent's Fast option as Orca's toggle, for the running model only. */
 export function withFastModeOption<T extends Pick<AgentSessionOptionsResult, 'models' | 'current'>>(
   menu: T,
@@ -123,7 +168,10 @@ function idSelect(
 }
 
 export function acpCurrentModelAndEffort(
-  dialect: Pick<AcpDialect, 'invalidOptionValue' | 'modelVariantFamilies' | 'wireEffortValue'>,
+  dialect: Pick<
+    AcpDialect,
+    'invalidOptionValue' | 'modelVariantFamilies' | 'wireEffortValue' | 'ultracodeConfigId'
+  >,
   configOptions: readonly SessionConfigOption[],
   state: SessionModelState | null
 ): { model: string | undefined; effort: string | undefined } {
@@ -136,7 +184,12 @@ export function acpCurrentModelAndEffort(
       ? dialect.modelVariantFamilies.splitCurrent(valid, acpListedModels(modelOption, state))
       : null
   const rawEffort = effortOption?.currentValue
-  const effort = rawEffort !== undefined ? toOrcaEffort(dialect, rawEffort) : split?.effort
+  // An agent keeping its Ultracode toggle on runs the tier at whatever level its option shows.
+  const effort = acpUltracodeTier(dialect, configOptions, effortOption).on
+    ? ACP_ULTRACODE_EFFORT
+    : rawEffort !== undefined
+      ? toOrcaEffort(dialect, rawEffort)
+      : split?.effort
   return {
     model: split?.model ?? valid,
     effort
@@ -161,13 +214,21 @@ export function acpVariantModelEfforts(
 export function acpEffortAvailability(
   dialect: Pick<
     AcpDialect,
-    'clampsUnlistedEffort' | 'invalidOptionValue' | 'modelVariantFamilies' | 'wireEffortValue'
+    | 'clampsUnlistedEffort'
+    | 'invalidOptionValue'
+    | 'modelVariantFamilies'
+    | 'wireEffortValue'
+    | 'ultracodeConfigId'
   >,
   configOptions: readonly SessionConfigOption[],
   state: SessionModelState | null,
   value: string
 ): { offers: boolean; refuses: boolean } {
   const effortOption = acpEffortOption(configOptions)
+  if (effortOption && value === ACP_ULTRACODE_EFFORT && dialect.ultracodeConfigId) {
+    const offers = acpUltracodeTier(dialect, configOptions, effortOption).offered
+    return { offers, refuses: !offers }
+  }
   if (effortOption) {
     const offers = Boolean(
       dialect.clampsUnlistedEffort ||
@@ -191,6 +252,7 @@ export function buildAcpOptionsMenu(
     | 'modelVariantFamilies'
     | 'invalidOptionValue'
     | 'fastConfigId'
+    | 'ultracodeConfigId'
     | 'wireEffortValue'
   >,
   configOptions: readonly SessionConfigOption[],
@@ -212,15 +274,18 @@ export function buildAcpOptionsMenu(
     ...(current.effort !== undefined ? ['effort'] : [])
   ]
   return withFastModeOption(
-    {
-      models,
-      forkSupport,
-      current: {
-        ...(current.model ? { model: current.model } : {}),
-        ...(current.effort !== undefined ? { effort: current.effort } : {}),
-        confirmed
-      }
-    },
+    withUltracodeEffort(
+      {
+        models,
+        forkSupport,
+        current: {
+          ...(current.model ? { model: current.model } : {}),
+          ...(current.effort !== undefined ? { effort: current.effort } : {}),
+          confirmed
+        }
+      },
+      acpUltracodeTier(dialect, configOptions, effortOption).offered
+    ),
     idSelect(configOptions, dialect.fastConfigId)
   )
 }

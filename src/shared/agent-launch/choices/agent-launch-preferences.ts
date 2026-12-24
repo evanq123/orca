@@ -13,6 +13,7 @@ import {
 } from '../../agent-session/options/launch/agent-session-option-launch'
 import { getAgentSessionOptionLaunchCatalog } from '../../agent-session/options/agent-session-option-catalog'
 import { isAgentSessionOptions } from '../../agent-session/lifecycle/agent-session-record'
+import { isChatOnlyEffort } from './chat-only-effort'
 
 /** Compose model/effort for this terminal; send permission mode only where the agent has a flag. */
 export function toAgentLaunchPreferences(
@@ -26,7 +27,7 @@ export function toAgentLaunchPreferences(
   const effort =
     typeof sessionOptions.effort === 'string' &&
     sessionOptions.effort.trim() &&
-    !(agent === 'claude' && sessionOptions.effort.trim() === 'ultracode')
+    !isChatOnlyEffort(agent, sessionOptions.effort.trim())
       ? sessionOptions.effort.trim()
       : undefined
   const mode = readLaunchPermissionChoice(sessionOptions)
@@ -101,7 +102,7 @@ export function toTerminalSessionOptionValues(
     }
     if (typeof value === 'string') {
       const trimmed = value.trim()
-      if (!trimmed || (agent === 'claude' && key === 'effort' && trimmed === 'ultracode')) {
+      if (!trimmed || (key === 'effort' && isChatOnlyEffort(agent, trimmed))) {
         continue
       }
       const normalized = key === 'model' || key === 'effort' ? trimmed : value

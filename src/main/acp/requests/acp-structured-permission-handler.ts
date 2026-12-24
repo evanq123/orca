@@ -29,12 +29,13 @@ export function acpStructuredPermissionHandler(
       (option) => option.id === child.options.modeConfigId()
     )?.currentValue
     const fullAccessConfirmed =
-      (child.permission === 'full-access' && running === 'full-access') ||
-      (child.permission === 'own' &&
-        child.launchArgsGrantFullAccess &&
-        running === 'own' &&
-        modeValue !== undefined &&
-        modeValue !== 'plan')
+      !child.options.inSharedPlan() &&
+      ((child.permission === 'full-access' && running === 'full-access') ||
+        (child.permission === 'own' &&
+          child.launchArgsGrantFullAccess &&
+          running === 'own' &&
+          modeValue !== undefined &&
+          modeValue !== 'plan'))
     let dialectChecked: boolean | undefined
     const isDialectRequest = (): boolean =>
       (dialectChecked ??= Boolean(
@@ -56,6 +57,7 @@ export function acpStructuredPermissionHandler(
         current.spec.sharedToolProcess?.deliverVisuals !== true ||
         current.permission !== 'accept-edits' ||
         acpRunningPermission(current) !== 'accept-edits' ||
+        current.options.inSharedPlan() ||
         typeof current.visualsScratchFolder !== 'string' ||
         isDialectRequest()
       ) {
