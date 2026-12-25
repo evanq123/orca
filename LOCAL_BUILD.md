@@ -7,16 +7,21 @@ Install Node 24+ and pnpm matching `packageManager` in `package.json`, then run:
 - **Linux (x86_64 AppImage):**
   ```bash
   pnpm install --frozen-lockfile
-  pnpm run build:linux
+  pnpm -C mobile install --frozen-lockfile
+  pnpm run build:desktop && pnpm run ensure:electron-runtime
+  pnpm exec electron-builder --config config/electron-builder.config.cjs --linux AppImage --x64
+  # Or `pnpm run build:linux` if `rpmbuild` is installed for AppImage + deb + rpm.
   ```
 - **macOS (Apple Silicon / Intel):**
   ```bash
   pnpm install --frozen-lockfile
+  pnpm -C mobile install --frozen-lockfile
   pnpm run build:mac
   ```
 - **Windows:**
   ```bash
   pnpm install --frozen-lockfile
+  pnpm -C mobile install --frozen-lockfile
   pnpm run build:win
   ```
 
