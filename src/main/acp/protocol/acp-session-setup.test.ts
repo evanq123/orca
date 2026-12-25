@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import {
   ACP_PROTOCOL_VERSION,
   NewSessionRequestSchema,
@@ -6,11 +6,15 @@ import {
   type McpCapabilities,
   type McpServer
 } from '../generated/acp-protocol.generated'
-import { AcpAgentError } from '../transport/acp-errors'
+import { AcpAgentError, AcpAuthRequiredError } from '../transport/acp-errors'
 import { ANTIGRAVITY_ACCOUNT_TYPE_UNSUPPORTED } from '../../../shared/agent-accounts/antigravity/antigravity-launch-messages'
 import { ANTIGRAVITY_LAUNCH_SPEC } from '../../antigravity/antigravity-acp-launch-spec'
 import { providerStartupFailureFact } from '../../native-chat/agent-session-wire/startup/structured-agent-session-failure-text'
-import { acpSessionAuthOptions, setupAcpSession } from './acp-session-setup'
+import {
+  ACP_AUTHENTICATE_TIMEOUT_MS,
+  acpSessionAuthOptions,
+  setupAcpSession
+} from './acp-session-setup'
 
 const INITIALIZED: InitializeResponse = {
   protocolVersion: ACP_PROTOCOL_VERSION,
@@ -91,6 +95,32 @@ it('says an unadvertised Antigravity account type word for word', async () => {
     text: ANTIGRAVITY_ACCOUNT_TYPE_UNSUPPORTED,
     audience: 'person'
   })
+})
+
+it('maps a hung authenticate to an auth-required failure', async () => {
+  vi.useFakeTimers()
+  try {
+    const pending = setupAcpSession(
+      INITIALIZED,
+      {
+        cwd: '/workspace',
+        mcpServers: [],
+        authMethodId: 'oauth-personal',
+        authenticateBeforeSession: true
+      },
+      async (method, _params, schema) => {
+        if (method === 'authenticate') {
+          return new Promise(() => {})
+        }
+        return schema.parse({ sessionId: 'sess-1' })
+      }
+    )
+    const timedOut = expect(pending).rejects.toBeInstanceOf(AcpAuthRequiredError)
+    await vi.advanceTimersByTimeAsync(ACP_AUTHENTICATE_TIMEOUT_MS)
+    await timedOut
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 it('never falls back to session/load when session/resume fails even if loadSession is advertised', async () => {

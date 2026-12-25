@@ -2,6 +2,7 @@ import {
   antigravityChatAuthEnvironment,
   launchAntigravityChatAuth
 } from '../../antigravity/antigravity-chat-auth-environment'
+import { antigravityLaunchOauthPresent } from '../../antigravity/antigravity-oauth-presence'
 import { resolveAcpVersionedSpec } from './acp-launch-version'
 import { botToolsOffInstruction } from '../../bots/bot-launch-tools'
 import { withSessionMcpToolsEnv } from '../../mcp-servers/session-mcp-tools'
@@ -131,7 +132,12 @@ async function readAcpLaunchInvocation(
     spec
   }
   const authSnapshot = spec.captureAuthSnapshot?.(baseInvocation)
-  return authSnapshot ? { ...baseInvocation, authSnapshot } : baseInvocation
+  const oauthPresent = await antigravityLaunchOauthPresent(spec.agent, auth, resolved.env)
+  const invocationWithAuth = {
+    ...baseInvocation,
+    ...(oauthPresent !== undefined ? { oauthPresent } : {})
+  }
+  return authSnapshot ? { ...invocationWithAuth, authSnapshot } : invocationWithAuth
 }
 
 export function acpStructuredLaunchPart(
@@ -155,7 +161,7 @@ export function acpStructuredLaunchPart(
       dataDirectory: deps.dataDirectory
     })
     const { env, envToDelete, command, prefixArgs, defaultEnv, spec } = invocation
-    const { antigravityChatAuth } = invocation
+    const { antigravityChatAuth, oauthPresent } = invocation
     noteManagedServerUse(spec.agent, spec.managedRuntime, invocation.version)
     const cwd = await basis.launchDirectory()
     const visuals = canLoadAcpVisuals(spec, basis) ? await basis.visuals() : null
@@ -252,6 +258,7 @@ export function acpStructuredLaunchPart(
         sessionId: identity.sessionId,
         dataDirectory: deps.dataDirectory,
         ...(antigravityChatAuth ? { antigravityChatAuth } : {}),
+        ...(oauthPresent !== undefined ? { oauthPresent } : {}),
         command,
         prefixArgs,
         ...(invocation.configuredProgram

@@ -21,8 +21,11 @@ describe('standing instructions on every start', () => {
     expect(declared).toEqual({
       claude: false,
       codex: false,
+      'codex-api-cli': true,
       pi: true,
       grok: false,
+      openclaude: true,
+      opencodex: true,
       opencode: true,
       opencode2: true,
       omp: true,
@@ -44,7 +47,8 @@ describe('standing instructions on every start', () => {
       devin: false,
       codebuddy: true,
       dsh: true,
-      'qoder-cn': true
+      'qoder-cn': true,
+      'mistral-vibe': true
     })
   })
 

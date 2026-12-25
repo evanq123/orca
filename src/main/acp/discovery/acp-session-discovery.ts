@@ -92,6 +92,7 @@ export async function readAcpSessionCommands(input: {
     spec: AcpLaunchSpec
     env: Readonly<Record<string, string>>
     antigravityChatAuth?: AntigravityChatAuthConfig
+    oauthPresent?: boolean
   }
   logger?: StructuredAgentSessionLogger
 }): Promise<AtRestCommandScan> {
@@ -140,7 +141,8 @@ export async function readAcpSessionCommands(input: {
             input.auth.spec,
             initialized,
             input.auth.env,
-            input.auth.antigravityChatAuth
+            input.auth.antigravityChatAuth,
+            input.auth.oauthPresent
           )
         : {})
     })

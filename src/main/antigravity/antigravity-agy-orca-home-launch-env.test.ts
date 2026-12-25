@@ -161,6 +161,14 @@ it('leaves an existing host-home chat on agy own Google login under oauth-person
       antigravityChatAuth: invocation.antigravityChatAuth
     })
   ).toBeUndefined()
+  expect(
+    invocation.spec.authMethod?.({
+      advertised: ['oauth-personal', 'gemini-api-key'],
+      env: invocation.env,
+      antigravityChatAuth: invocation.antigravityChatAuth,
+      oauthPresent: true
+    })
+  ).toBe('oauth-personal')
   expect(invocation.spec.launchAccount?.usedBy?.(invocation)).toBe(true)
   expect(invocation.spec.launchAccount?.launchedId?.(invocation, '')).toBe('auth:oauth-personal')
   expect(invocation.spec.launchAccount?.launchedId?.(invocation, 'acct-1')).toBe('acct-1')

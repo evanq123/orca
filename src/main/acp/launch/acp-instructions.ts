@@ -236,6 +236,12 @@ export const deliverQwenCodeInstructions = givenEachStart(async ({ text, cwd }) 
   return {}
 })
 
+// Vibe reads project AGENTS.md files whenever it opens a session.
+export const deliverVibeInstructions = givenEachStart(async ({ text, cwd }) => {
+  await writeFolderContextFile(cwd, 'AGENTS.md', 'Mistral Vibe', text)
+  return {}
+})
+
 // Cline rebuilds its system prompt from the folder's rules at every start, reopens included
 // (checked live on 3.0.75); `.cline/rules` sits beside the user's own `.clinerules`.
 export const deliverClineInstructions = givenEachStart(async ({ text, cwd }) => {

@@ -37,6 +37,8 @@ export type AcpStructuredLaunch = StructuredAgentCommand &
   contract.AcpSessionStoreLaunchFields & {
     spec: contract.AcpLaunchSpec
     antigravityChatAuth?: AntigravityChatAuthConfig
+    /** True when personal Google auth has a confirmed stored credential for this launch. */
+    oauthPresent?: boolean
     args: string[]
     cwd: string
     /** Sealed for spawns; recovery reads use the unsealed agent environment. */
@@ -138,6 +140,8 @@ export type AcpLaunchInvocation = StructuredAgentCommand & {
   isSettingsCurrent?: () => boolean
   spec: AcpLaunchSpec
   antigravityChatAuth?: AntigravityChatAuthConfig
+  /** True when personal Google auth has a confirmed stored credential for this launch. */
+  oauthPresent?: boolean
 }
 
 export function acpLaunchSettingsKey(agent: string, settings?: AcpLaunchSettings): string {

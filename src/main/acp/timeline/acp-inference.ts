@@ -10,7 +10,8 @@ const harnesses = new Set([
   'dsh',
   'hermes',
   'qwen-code',
-  'omp'
+  'omp',
+  'mistral-vibe'
 ])
 
 function rate(value: unknown) {

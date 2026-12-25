@@ -99,6 +99,7 @@ export async function readSessionModels(
   authContext?: {
     env: Readonly<Record<string, string>>
     antigravityChatAuth?: AntigravityChatAuthConfig
+    oauthPresent?: boolean
     launchArgs?: readonly string[]
     launchCwd?: string
     launchedAtMs?: number
@@ -113,7 +114,13 @@ export async function readSessionModels(
     throw new Error(`${spec.agent} cannot delete a session, so it lists its models only in chats`)
   }
   const auth = authContext
-    ? acpSessionAuthOptions(spec, initialized, authContext.env, authContext.antigravityChatAuth)
+    ? acpSessionAuthOptions(
+        spec,
+        initialized,
+        authContext.env,
+        authContext.antigravityChatAuth,
+        authContext.oauthPresent
+      )
     : undefined
   const started = await startListingSession(connection, workspace, operation, auth).catch(
     (error: unknown) =>

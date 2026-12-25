@@ -30,8 +30,10 @@ import {
   antigravityAgyOrcaAccountHome,
   antigravityLegacyOrcaAccount,
   antigravityOrcaHomeFolder,
+  prepareAntigravityOverrideAuth,
   ANTIGRAVITY_AGY_CHAT_HOME_FOLDER
 } from './antigravity-agy-orca-home'
+import { antigravityAcpAuthMethod } from './antigravity-acp-auth-method'
 import {
   resumeInvocationFromOptions,
   type StructuredAgentSessionHistory
@@ -111,8 +113,7 @@ const ANTIGRAVITY_AGY_LAUNCH_SPEC = {
     savedChatAuthOverridesAgyHost(auth)
       ? ANTIGRAVITY_AGY_ORCA_HOME_DIALECT
       : { ...ANTIGRAVITY_ACP_DIALECT, signInAccount: 'system' },
-  authMethod: ({ antigravityChatAuth }) =>
-    savedChatAuthOverridesAgyHost(antigravityChatAuth) ? antigravityChatAuth.method : undefined,
+  authMethod: antigravityAcpAuthMethod,
   authMethodBeforeSession: true,
   authMethodUnavailableMessage: ANTIGRAVITY_ACCOUNT_TYPE_UNSUPPORTED,
   captureAuthSnapshot: (launch) => captureAntigravityAgyAuthSnapshot(launch),
@@ -139,11 +140,9 @@ const ANTIGRAVITY_AGY_LAUNCH_SPEC = {
       }
       return env
     },
-    prepare: async (_env, config) => {
+    prepare: async (_env, config, _assertCurrent, purpose = 'chat') => {
       if (savedChatAuthOverridesAgyHost(config)) {
-        throw new Error(
-          'This conversation uses Google sign-in. Select Google or start a new chat for API billing.'
-        )
+        return prepareAntigravityOverrideAuth(_env, config, purpose)
       }
       if (config?.method === 'oauth-business') {
         throw new Error(

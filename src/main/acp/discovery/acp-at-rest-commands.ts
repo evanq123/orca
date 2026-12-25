@@ -241,7 +241,12 @@ export class AcpAtRestCommandCatalog extends AtRestCommandCatalog {
                 },
                 disposableStorage: folder !== undefined || discardSessions !== null,
                 onSession: gate?.onSession(started),
-                auth: { spec: launchSpec, env: launch.env, antigravityChatAuth: auth },
+                auth: {
+                  spec: launchSpec,
+                  env: launch.env,
+                  antigravityChatAuth: auth,
+                  oauthPresent: invocation.oauthPresent
+                },
                 logger: deps.logger
               })
             )

@@ -102,7 +102,7 @@ describe('LLM workspace harness option catalogs', () => {
     expect(pickerRows[2].defaultEffort).toBe('thinking')
   })
 
-  it('serializes CLI launch args for openclaude and opencodex', () => {
+  it('serializes CLI launch args for workspace clients', () => {
     expect(
       OPENCLAUDE_SESSION_OPTION_CATALOG.modelApply.launchArgs?.('gb300-3/muse-glimmer-1.5')
     ).toEqual(['--model', 'gb300-3/muse-glimmer-1.5'])
@@ -113,6 +113,15 @@ describe('LLM workspace harness option catalogs', () => {
     expect(openCodexEffort?.apply.launchArgs?.('xhigh')).toEqual([
       '-c',
       'model_reasoning_effort=xhigh'
+    ])
+    const vibeCatalog = workspaceLaunchCatalog('mistral-vibe')
+    expect(vibeCatalog.modelApply.launchArgs?.('fixture/model')).toEqual([
+      '--model',
+      'fixture/model'
+    ])
+    expect(vibeCatalog.unknownModelOptions?.[0].apply.launchArgs?.('off')).toEqual([
+      '--thinking',
+      'off'
     ])
   })
 
@@ -238,9 +247,19 @@ describe('LLM workspace harness option catalogs', () => {
     ])
     expect(unknownEfforts('opencode2')).toEqual(unknownEfforts('opencode'))
     expect(unknownEfforts('hermes')).toEqual(unknownEfforts('opencode'))
+    expect(unknownEfforts('mistral-vibe')).toEqual([
+      'off',
+      'minimal',
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max',
+      'thinking'
+    ])
   })
 
-  it('maps wire efforts cleanly for qwen-code, opencode, and hermes across all reasoning tiers', () => {
+  it('maps wire efforts cleanly across workspace ACP agents and reasoning tiers', () => {
     const matrixJson = JSON.stringify({
       selected: 'llm/gb300-1/vllm/inkling-2-mini',
       models: [
@@ -298,6 +317,10 @@ describe('LLM workspace harness option catalogs', () => {
     expect(hermesModels[1].efforts.map((e) => e.value)).toEqual(['none', 'medium', 'thinking'])
     expect(hermesModels[1].defaultEffort).toBe('thinking')
 
+    const vibeModels = workspaceAcpModels('mistral-vibe', matrixJson)
+    expect(vibeModels[1].efforts.map((e) => e.value)).toEqual(['off', 'medium', 'thinking'])
+    expect(vibeModels[1].defaultEffort).toBe('thinking')
+
     const openClaudeModels = workspaceAcpModels('openclaude', matrixJson)
     expect(openClaudeModels[0].efforts.map((e) => e.value)).toEqual([
       'none',
@@ -310,5 +333,22 @@ describe('LLM workspace harness option catalogs', () => {
     expect(openClaudeModels[0].defaultEffort).toBe('high')
     expect(openClaudeModels[1].efforts.map((e) => e.value)).toEqual(['none', 'medium', 'thinking'])
     expect(openClaudeModels[1].defaultEffort).toBe('thinking')
+  })
+
+  it('deduplicates Vibe efforts after wire mapping', () => {
+    const stdout = JSON.stringify({
+      models: [
+        {
+          id: 'fixture/model',
+          reasoning: {
+            default: 'none',
+            options: { none: {}, off: {}, thinking: {} }
+          }
+        }
+      ]
+    })
+    const [model] = workspaceAcpModels('mistral-vibe', stdout)
+    expect(model.efforts.map((effort) => effort.value)).toEqual(['off', 'thinking'])
+    expect(model.defaultEffort).toBe('off')
   })
 })

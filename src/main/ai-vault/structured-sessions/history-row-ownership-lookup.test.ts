@@ -90,6 +90,32 @@ describe('parseResumeInvocations for qwen-code', () => {
   })
 })
 
+describe('parseResumeInvocations for mistral-vibe', () => {
+  const uuid = '0b6f3c1e-2d4a-4f8b-9c7e-1a2b3c4d5e6f'
+
+  it.each([
+    [`vibe --resume ${uuid}`, [{ provider: 'mistral-vibe', target: uuid }]],
+    [`vibe --trust --resume=${uuid}`, [{ provider: 'mistral-vibe', target: uuid }]],
+    ['vibe --resume', [{ provider: 'mistral-vibe', target: null }]],
+    ['vibe --continue', [{ provider: 'mistral-vibe', target: null }]],
+    ['vibe -c', [{ provider: 'mistral-vibe', target: null }]],
+    [`vibe --session-id ${uuid}`, []],
+    ['vibe --acp', []]
+  ])('reads `%s`', (command, expected) => {
+    expect(targets(command)).toEqual(expected)
+  })
+
+  it('distinguishes the resume picker and continue scope', () => {
+    expect(parseResumeInvocations('vibe --resume')[0]).toEqual(
+      expect.objectContaining({ opensPicker: true })
+    )
+    expect(parseResumeInvocations('vibe --continue')[0]).toEqual(
+      expect.objectContaining({ scope: 'cwd' })
+    )
+    expect(parseResumeInvocations('vibe --workdir /tmp --continue')[0]).not.toHaveProperty('scope')
+  })
+})
+
 describe('parseResumeInvocations for hermes', () => {
   const uuid = '0b6f3c1e-2d4a-4f8b-9c7e-1a2b3c4d5e6f'
   const otherUuid = '11111111-2222-4333-8444-555555555555'

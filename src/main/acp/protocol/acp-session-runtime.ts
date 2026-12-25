@@ -117,7 +117,7 @@ export class AcpSessionRuntime {
 
   async authenticate(methodId: string): Promise<AuthenticateResponse> {
     await this.initialize()
-    return this.call('authenticate', { methodId }, AuthenticateResponseSchema)
+    return this.call('authenticate', { methodId }, AuthenticateResponseSchema, undefined, 15_000)
   }
 
   /** Reject core session methods for session-free discovery. */
@@ -154,7 +154,8 @@ export class AcpSessionRuntime {
         setupAcpSession(
           initialized,
           options,
-          (method, params, schema, accepted) => this.call(method, params, schema, accepted),
+          (method, params, schema, accepted, timeoutMs) =>
+            this.call(method, params, schema, accepted, timeoutMs ?? null),
           (started) => {
             received?.(started)
             this.started = started

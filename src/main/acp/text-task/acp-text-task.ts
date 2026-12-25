@@ -214,7 +214,8 @@ export class AcpTextTasks {
       const authMethodId = spec.authMethod?.({
         advertised: initialized.authMethods?.map((method) => method.id) ?? [],
         env: launch.env,
-        antigravityChatAuth: launch.antigravityChatAuth
+        antigravityChatAuth: launch.antigravityChatAuth,
+        oauthPresent: launch.oauthPresent
       })
       if (spec.agent === 'grok' && grokTextTaskPreservesAccount(initialized, authMethodId)) {
         headless = true

@@ -112,7 +112,8 @@ export async function initializeAcpStructuredSession(
       : spec.authMethod?.({
           advertised: (initialized.authMethods ?? []).map((method) => method.id),
           env,
-          antigravityChatAuth: launch.antigravityChatAuth
+          antigravityChatAuth: launch.antigravityChatAuth,
+          oauthPresent: launch.oauthPresent
         })
   const setup = {
     authMethodId,

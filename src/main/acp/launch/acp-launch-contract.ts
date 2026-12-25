@@ -185,6 +185,8 @@ export type AcpLaunchSpec = AcpToolFreeStore & {
     advertised: readonly string[]
     antigravityChatAuth?: AntigravityChatAuthConfig
     env: Readonly<Record<string, string>>
+    /** True when `agy login --status` confirmed a stored Google credential for this launch. */
+    oauthPresent?: boolean
   }): string | undefined
   /** Authenticate before opening or resuming a session instead of waiting for -32000. */
   authMethodBeforeSession?: true

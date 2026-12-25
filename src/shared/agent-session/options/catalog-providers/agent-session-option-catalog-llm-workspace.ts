@@ -236,10 +236,10 @@ export const OPENCODEX_SESSION_OPTION_CATALOG = workspaceCliCatalog('opencodex',
 })
 
 const workspaceAcpAgents = ['opencode', 'opencode2', 'qwen-code', 'hermes', 'dsh'] as const
-type WorkspaceAcpAgent = (typeof workspaceAcpAgents)[number]
+type WorkspaceAcpAgent = (typeof workspaceAcpAgents)[number] | 'mistral-vibe'
 
 export function isWorkspaceAcpAgent(agent: string): agent is WorkspaceAcpAgent {
-  return workspaceAcpAgents.some((id) => agent === id)
+  return agent === 'mistral-vibe' || workspaceAcpAgents.some((id) => agent === id)
 }
 
 const WORKSPACE_ACP_UNKNOWN_EFFORTS: Record<WorkspaceAcpAgent, readonly string[]> = {
@@ -247,11 +247,13 @@ const WORKSPACE_ACP_UNKNOWN_EFFORTS: Record<WorkspaceAcpAgent, readonly string[]
   'qwen-code': ['none', 'low', 'medium', 'high', 'xhigh', 'max'],
   opencode: ALL_WORKSPACE_EFFORTS,
   opencode2: ALL_WORKSPACE_EFFORTS,
-  hermes: ALL_WORKSPACE_EFFORTS
+  hermes: ALL_WORKSPACE_EFFORTS,
+  'mistral-vibe': ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'thinking']
 }
 
 export function workspaceLaunchCatalog(agent: WorkspaceAcpAgent): AgentSessionOptionCatalog {
   const efforts = WORKSPACE_ACP_UNKNOWN_EFFORTS[agent]
+  const effortFlag = agent === 'mistral-vibe' ? '--thinking' : '--effort'
   return {
     supportsWorkerLaunchPreferences: true,
     discoveredModelsAreAuthoritative: true,
@@ -273,8 +275,8 @@ export function workspaceLaunchCatalog(agent: WorkspaceAcpAgent): AgentSessionOp
         },
         apply: agentChoiceCliApply(
           agent,
-          [{ kind: 'value', names: ['--effort'], lift: 'separate-and-long-equals' }],
-          '--effort'
+          [{ kind: 'value', names: [effortFlag], lift: 'separate-and-long-equals' }],
+          effortFlag
         )
       }
     ]
@@ -291,21 +293,27 @@ export function workspaceAcpModels(
   const wireEffort = (id: string) =>
     agent === 'dsh'
       ? (DSH_WIRE_EFFORTS[id] ?? id)
-      : agent === 'qwen-code' && id === 'thinking'
-        ? 'default'
-        : id
+      : agent === 'mistral-vibe'
+        ? id === 'none'
+          ? 'off'
+          : id
+        : agent === 'qwen-code' && id === 'thinking'
+          ? 'default'
+          : id
   return parseLlmWorkspaceModels(stdout).map((model) => {
     const levels = model.thinkingLevels ?? []
+    const efforts = levels
+      .map(({ id, label }) => ({ value: wireEffort(id), label }))
+      .filter(
+        (effort, index, all) => all.findIndex((other) => other.value === effort.value) === index
+      )
     return {
       id: model.id,
       label: model.label,
       ...(model.contextWindowTokens ? { contextWindowTokens: model.contextWindowTokens } : {}),
       description: model.description,
       isDefault: !!model.isDefault,
-      efforts: levels.map(({ id, label }) => ({
-        value: wireEffort(id),
-        label
-      })),
+      efforts,
       ...(model.defaultThinkingLevel && levels.some(({ id }) => id === model.defaultThinkingLevel)
         ? { defaultEffort: wireEffort(model.defaultThinkingLevel) }
         : {})

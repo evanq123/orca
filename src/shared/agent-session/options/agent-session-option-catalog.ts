@@ -113,7 +113,8 @@ const LAUNCH_CATALOGS: AgentSessionOptionCatalogMap = {
   opencode2: workspaceLaunchCatalog('opencode2'),
   'qwen-code': workspaceLaunchCatalog('qwen-code'),
   hermes: workspaceLaunchCatalog('hermes'),
-  dsh: workspaceLaunchCatalog('dsh')
+  dsh: workspaceLaunchCatalog('dsh'),
+  'mistral-vibe': workspaceLaunchCatalog('mistral-vibe')
 }
 
 export function getAgentSessionOptionLaunchCatalog(

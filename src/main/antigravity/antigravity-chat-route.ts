@@ -24,6 +24,7 @@ import {
 import { checkAntigravityHostAcp, forgetAntigravityHostAcpChecks } from './antigravity-host-acp'
 import { antigravityUserHome } from './antigravity-chat-user-skills'
 import { agyCredentialPresence } from './agy-credential-presence'
+import { forgetAntigravityOauthPresence } from './antigravity-oauth-presence'
 import {
   agyAuthEnvironmentFingerprint,
   agyAuthProbeConfigFingerprint,
@@ -152,6 +153,7 @@ async function hasLiveSignInProof(
 const resetSignInProof = (): void => {
   provenSignedInUntil = 0
   provenSignedInContext = null
+  forgetAntigravityOauthPresence()
 }
 
 /** agy's login changed (a sign-in, an account switch): checks already under way are stale. */

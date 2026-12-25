@@ -7,6 +7,7 @@ import type { z } from 'zod'
 import type { AntigravityChatAuthConfig } from '../../../shared/agent-accounts/antigravity/antigravity-chat-auth-config'
 import {
   AcpAuthRequiredError,
+  AcpRequestTimeoutError,
   AcpRpcError,
   acpAuthRequiredError,
   markAcpAuthenticateFailure
@@ -51,6 +52,9 @@ export type AcpSessionStartOptions = NewSessionRequest & {
   authMethodUnavailableMessage?: string
 }
 
+/** Signed-in `authenticate` returns in under a second; a longer wait is an interactive login. */
+export const ACP_AUTHENTICATE_TIMEOUT_MS = 15_000
+
 /** Auth setup options for `connection.start()`, shared by chat starts and discovery sessions. */
 export function acpSessionAuthOptions(
   spec: {
@@ -58,13 +62,15 @@ export function acpSessionAuthOptions(
       advertised: readonly string[]
       antigravityChatAuth?: AntigravityChatAuthConfig
       env: Readonly<Record<string, string>>
+      oauthPresent?: boolean
     }) => string | undefined
     authMethodBeforeSession?: true
     authMethodUnavailableMessage?: string
   },
   initialized: InitializeResponse,
   env: Readonly<Record<string, string>>,
-  antigravityChatAuth?: AntigravityChatAuthConfig
+  antigravityChatAuth?: AntigravityChatAuthConfig,
+  oauthPresent?: boolean
 ): Pick<
   AcpSessionStartOptions,
   'authMethodId' | 'authenticateBeforeSession' | 'authMethodUnavailableMessage'
@@ -72,7 +78,8 @@ export function acpSessionAuthOptions(
   const authMethodId = spec.authMethod?.({
     advertised: (initialized.authMethods ?? []).map((method) => method.id),
     env,
-    antigravityChatAuth
+    antigravityChatAuth,
+    oauthPresent
   })
   return {
     authMethodId,
@@ -84,7 +91,8 @@ type Request = <T>(
   method: string,
   params: unknown,
   schema: z.ZodType<T>,
-  received?: (response: T) => void
+  received?: (response: T) => void,
+  timeoutMs?: number | null
 ) => Promise<T>
 
 async function authenticateAcpSession(
@@ -105,13 +113,48 @@ async function authenticateAcpSession(
     return false
   }
   try {
-    await request('authenticate', { methodId: method.id }, AuthenticateResponseSchema)
+    await withAuthenticateTimeout(
+      request(
+        'authenticate',
+        { methodId: method.id },
+        AuthenticateResponseSchema,
+        undefined,
+        ACP_AUTHENTICATE_TIMEOUT_MS
+      )
+    )
     return true
   } catch (failure) {
+    if (failure instanceof AcpRequestTimeoutError) {
+      throw markAcpAuthenticateFailure(
+        acpAuthRequiredError(
+          new AcpAuthRequiredError('Authentication required'),
+          initialized.authMethods
+        )
+      )
+    }
     if (failure instanceof AcpAuthRequiredError) {
       throw markAcpAuthenticateFailure(acpAuthRequiredError(failure, initialized.authMethods))
     }
     throw markAcpAuthenticateFailure(failure)
+  }
+}
+
+async function withAuthenticateTimeout<T>(work: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      work,
+      new Promise<T>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new AcpRequestTimeoutError('authenticate', ACP_AUTHENTICATE_TIMEOUT_MS)),
+          ACP_AUTHENTICATE_TIMEOUT_MS
+        )
+      })
+    ])
+  } finally {
+    if (timer !== undefined) {
+      clearTimeout(timer)
+    }
   }
 }
 
