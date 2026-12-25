@@ -5,7 +5,6 @@ export const AGENT_NAMES = [
   'claude',
   'openclaude',
   'opencodex',
-  'codex-api-cli',
   'codex',
   'copilot',
   'cursor',

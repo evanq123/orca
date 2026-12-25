@@ -44,7 +44,6 @@ export function usesModelSpecificAcpEfforts(agent: string): boolean {
     agent === 'dsh' ||
     agent === 'opencodex' ||
     agent === 'openclaude' ||
-    agent === 'codex-api-cli' ||
     agent === 'qwen-code' ||
     agent === 'devin' ||
     agent === 'kimi' ||

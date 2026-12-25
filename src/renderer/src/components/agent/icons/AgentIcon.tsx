@@ -1,4 +1,3 @@
-import { KeyRound } from 'lucide-react'
 import type React from 'react'
 import { cn } from '@/lib/class-names'
 import { getAgentCatalog, getAgentLabel } from '../../../lib/agent-catalog/agent-catalog'
@@ -42,9 +41,6 @@ export function AgentIcon({
   }
   if (agent === 'codex') {
     return <OpenAIIcon size={size} className={className} />
-  }
-  if (agent === 'codex-api-cli') {
-    return <KeyRound size={size} className={mutedClass} />
   }
   if (agent === 'opencodex') {
     return <OpenCodexIcon size={size} className={className} monochrome={monochrome} />

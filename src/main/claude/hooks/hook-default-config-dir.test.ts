@@ -24,8 +24,7 @@ describe('Claude hook default config directory resolution', () => {
     const custom = join(tmpdir(), 'orca-custom-claude-config')
     const profile = join(tmpdir(), 'orca-separate-claude-profile')
     vi.stubEnv('QWEN_HOME', '')
-    vi.stubEnv('LLM_OPENCLAUDE_HOME', '')
-    vi.stubEnv('LLM_WORKSPACE', '')
+    vi.stubEnv('OPENCLAUDE_HOME', '')
     vi.stubEnv('CLAUDE_CONFIG_DIR', `  ${custom}  `)
 
     expect(getConfigPath()).toBe(join(custom, 'settings.json'))
@@ -40,19 +39,12 @@ describe('Claude hook default config directory resolution', () => {
     expect(refuseProfileAtDefaultHome(service, profile)).toBeNull()
   })
 
-  it('resolves OPENCLAUDE_HOOK_SETTINGS from LLM_OPENCLAUDE_HOME or LLM_WORKSPACE before ~/.openclaude', () => {
+  it('resolves OPENCLAUDE_HOOK_SETTINGS from OPENCLAUDE_HOME before ~/.openclaude', () => {
     const explicit = join(tmpdir(), 'orca-openclaude-home')
-    const workspace = join(tmpdir(), 'orca-llm-workspace')
-    vi.stubEnv('LLM_OPENCLAUDE_HOME', explicit)
-    vi.stubEnv('LLM_WORKSPACE', workspace)
+    vi.stubEnv('OPENCLAUDE_HOME', explicit)
     expect(getConfigPath(OPENCLAUDE_HOOK_SETTINGS)).toBe(join(explicit, 'settings.json'))
 
-    vi.stubEnv('LLM_OPENCLAUDE_HOME', '')
-    expect(getConfigPath(OPENCLAUDE_HOOK_SETTINGS)).toBe(
-      join(workspace, '.runtime', 'clients', 'openclaude', 'settings.json')
-    )
-
-    vi.stubEnv('LLM_WORKSPACE', '')
+    vi.stubEnv('OPENCLAUDE_HOME', '')
     expect(getConfigPath(OPENCLAUDE_HOOK_SETTINGS)).toBe(join(home, '.openclaude', 'settings.json'))
   })
 

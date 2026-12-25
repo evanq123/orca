@@ -8,9 +8,9 @@ import type {
   CatalogOption
 } from './agent-session-option-catalog-types'
 
-export type LlmWorkspaceAgent = 'openclaude' | 'opencodex'
+export type ExternalHarnessAgent = 'openclaude' | 'opencodex'
 
-export const LLM_WORKSPACE_MODEL_LIST_ARGS = ['--llmctl-models-json'] as const
+export const EXTERNAL_MODEL_LIST_ARGS = ['--orca-models-json'] as const
 
 const EFFORT_LABELS: Record<string, string> = {
   none: 'None',
@@ -38,12 +38,12 @@ function formatContextWindow(tokens: number | undefined): string {
         : `${tokens} ctx`
 }
 
-export function isLlmWorkspaceAgent(agent: string): agent is LlmWorkspaceAgent {
+export function isExternalHarnessAgent(agent: string): agent is ExternalHarnessAgent {
   return agent === 'openclaude' || agent === 'opencodex'
 }
 
-export function createLlmWorkspaceEffortOption(
-  agent: LlmWorkspaceAgent,
+export function createExternalHarnessEffortOption(
+  agent: ExternalHarnessAgent,
   effortLevelIds: readonly string[],
   defaultEffort?: string
 ): CatalogOption {
@@ -90,17 +90,17 @@ export function createLlmWorkspaceEffortOption(
   }
 }
 
-export function createLlmWorkspaceCatalogOptions(args: {
-  agent: LlmWorkspaceAgent
+export function createExternalHarnessCatalogOptions(args: {
+  agent: ExternalHarnessAgent
   effortLevelIds: readonly string[]
   defaultEffort?: string
 }): CatalogOption[] {
   return args.effortLevelIds.length === 0
     ? []
-    : [createLlmWorkspaceEffortOption(args.agent, args.effortLevelIds, args.defaultEffort)]
+    : [createExternalHarnessEffortOption(args.agent, args.effortLevelIds, args.defaultEffort)]
 }
 
-type RawWorkspaceModel = {
+type RawExternalModel = {
   id?: unknown
   name?: unknown
   context_window?: unknown
@@ -109,7 +109,7 @@ type RawWorkspaceModel = {
   reasoning?: { default?: unknown; options?: Record<string, unknown> }
 }
 
-export function parseLlmWorkspaceModels(stdout: string): CommitMessageModel[] {
+export function parseExternalCatalogModels(stdout: string): CommitMessageModel[] {
   let parsed: { selected?: unknown; models?: unknown }
   try {
     parsed = JSON.parse(stdout.trim()) as { selected?: unknown; models?: unknown }
@@ -117,7 +117,7 @@ export function parseLlmWorkspaceModels(stdout: string): CommitMessageModel[] {
     return []
   }
   const selected = typeof parsed.selected === 'string' ? parsed.selected : ''
-  const rawModels = Array.isArray(parsed.models) ? (parsed.models as RawWorkspaceModel[]) : []
+  const rawModels = Array.isArray(parsed.models) ? (parsed.models as RawExternalModel[]) : []
   return rawModels.flatMap((item): CommitMessageModel[] => {
     if (
       !item ||
@@ -172,15 +172,18 @@ export function parseLlmWorkspaceModels(stdout: string): CommitMessageModel[] {
   })
 }
 
-function parseLlmWorkspaceCatalogModels(agent: LlmWorkspaceAgent, stdout: string): CatalogModel[] {
-  return parseLlmWorkspaceModels(stdout).map((model) => ({
+function parseExternalHarnessCatalogModels(
+  agent: ExternalHarnessAgent,
+  stdout: string
+): CatalogModel[] {
+  return parseExternalCatalogModels(stdout).map((model) => ({
     id: model.id,
     label: model.label,
     ...(model.description ? { description: model.description } : {}),
     ...(model.isDefault ? { isDefault: true } : {}),
     ...(model.contextWindowTokens ? { contextWindowTokens: model.contextWindowTokens } : {}),
     ...(model.defaultThinkingLevel ? { declaredDefaultEffort: model.defaultThinkingLevel } : {}),
-    options: createLlmWorkspaceCatalogOptions({
+    options: createExternalHarnessCatalogOptions({
       agent,
       effortLevelIds: model.thinkingLevels?.map(({ id }) => id) ?? [],
       defaultEffort: model.defaultThinkingLevel
@@ -188,12 +191,12 @@ function parseLlmWorkspaceCatalogModels(agent: LlmWorkspaceAgent, stdout: string
   }))
 }
 
-const ALL_WORKSPACE_EFFORTS = Object.keys(EFFORT_LABELS).filter(
+const ALL_EXTERNAL_EFFORTS = Object.keys(EFFORT_LABELS).filter(
   (value) => value !== 'off' && value !== 'default'
 )
 
-function workspaceCliCatalog(
-  agent: LlmWorkspaceAgent,
+function externalCliCatalog(
+  agent: ExternalHarnessAgent,
   modelApply: AgentSessionOptionCatalog['modelApply']
 ): AgentSessionOptionCatalog {
   return {
@@ -202,15 +205,15 @@ function workspaceCliCatalog(
     hostListingNamesConfiguredModel: true,
     models: [],
     modelApply,
-    unknownModelOptions: [createLlmWorkspaceEffortOption(agent, ALL_WORKSPACE_EFFORTS, 'high')],
+    unknownModelOptions: [createExternalHarnessEffortOption(agent, ALL_EXTERNAL_EFFORTS, 'high')],
     listModels: {
-      command: `${agent} ${LLM_WORKSPACE_MODEL_LIST_ARGS.join(' ')}`,
-      parse: (stdout) => parseLlmWorkspaceCatalogModels(agent, stdout)
+      command: `${agent} ${EXTERNAL_MODEL_LIST_ARGS.join(' ')}`,
+      parse: (stdout) => parseExternalHarnessCatalogModels(agent, stdout)
     }
   }
 }
 
-export const OPENCLAUDE_SESSION_OPTION_CATALOG = workspaceCliCatalog('openclaude', {
+export const OPENCLAUDE_SESSION_OPTION_CATALOG = externalCliCatalog('openclaude', {
   ...agentChoiceCliApply(
     'openclaude',
     [{ kind: 'value', names: ['--model'], lift: 'separate-and-long-equals' }],
@@ -223,7 +226,7 @@ export const OPENCLAUDE_SESSION_OPTION_CATALOG = workspaceCliCatalog('openclaude
   }
 })
 
-export const OPENCODEX_SESSION_OPTION_CATALOG = workspaceCliCatalog('opencodex', {
+export const OPENCODEX_SESSION_OPTION_CATALOG = externalCliCatalog('opencodex', {
   ...agentChoiceCliApply(
     'opencodex',
     [
@@ -235,24 +238,24 @@ export const OPENCODEX_SESSION_OPTION_CATALOG = workspaceCliCatalog('opencodex',
   midSession: { kind: 'agent-picker', command: '/model' }
 })
 
-const workspaceAcpAgents = ['opencode', 'opencode2', 'qwen-code', 'hermes', 'dsh'] as const
-type WorkspaceAcpAgent = (typeof workspaceAcpAgents)[number] | 'mistral-vibe'
+const externalAcpAgents = ['opencode', 'opencode2', 'qwen-code', 'hermes', 'dsh'] as const
+type ExternalAcpAgent = (typeof externalAcpAgents)[number] | 'mistral-vibe'
 
-export function isWorkspaceAcpAgent(agent: string): agent is WorkspaceAcpAgent {
-  return agent === 'mistral-vibe' || workspaceAcpAgents.some((id) => agent === id)
+export function isExternalAcpAgent(agent: string): agent is ExternalAcpAgent {
+  return agent === 'mistral-vibe' || externalAcpAgents.some((id) => agent === id)
 }
 
-const WORKSPACE_ACP_UNKNOWN_EFFORTS: Record<WorkspaceAcpAgent, readonly string[]> = {
+const EXTERNAL_ACP_UNKNOWN_EFFORTS: Record<ExternalAcpAgent, readonly string[]> = {
   dsh: ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
   'qwen-code': ['none', 'low', 'medium', 'high', 'xhigh', 'max'],
-  opencode: ALL_WORKSPACE_EFFORTS,
-  opencode2: ALL_WORKSPACE_EFFORTS,
-  hermes: ALL_WORKSPACE_EFFORTS,
-  'mistral-vibe': ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'thinking']
+  opencode: ALL_EXTERNAL_EFFORTS,
+  opencode2: ALL_EXTERNAL_EFFORTS,
+  hermes: ALL_EXTERNAL_EFFORTS,
+  'mistral-vibe': ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']
 }
 
-export function workspaceLaunchCatalog(agent: WorkspaceAcpAgent): AgentSessionOptionCatalog {
-  const efforts = WORKSPACE_ACP_UNKNOWN_EFFORTS[agent]
+export function externalLaunchCatalog(agent: ExternalAcpAgent): AgentSessionOptionCatalog {
+  const efforts = EXTERNAL_ACP_UNKNOWN_EFFORTS[agent]
   const effortFlag = agent === 'mistral-vibe' ? '--thinking' : '--effort'
   return {
     supportsWorkerLaunchPreferences: true,
@@ -283,24 +286,20 @@ export function workspaceLaunchCatalog(agent: WorkspaceAcpAgent): AgentSessionOp
   }
 }
 
-const DSH_WIRE_EFFORTS: Record<string, string> = { none: 'off', thinking: 'high' }
+const OFF_THINKING_WIRE_EFFORTS: Record<string, string> = { none: 'off', thinking: 'high' }
 
-// Keep the native ACP identifiers for model switches; display the gateway's effort labels.
-export function workspaceAcpModels(
-  agent: LlmWorkspaceAgent | WorkspaceAcpAgent | 'codex-api-cli',
+// Keep native ACP identifiers for model switches while displaying external catalog effort labels.
+export function externalAcpModels(
+  agent: ExternalHarnessAgent | ExternalAcpAgent,
   stdout: string
 ): AgentSessionModelOption[] {
   const wireEffort = (id: string) =>
-    agent === 'dsh'
-      ? (DSH_WIRE_EFFORTS[id] ?? id)
-      : agent === 'mistral-vibe'
-        ? id === 'none'
-          ? 'off'
-          : id
-        : agent === 'qwen-code' && id === 'thinking'
-          ? 'default'
-          : id
-  return parseLlmWorkspaceModels(stdout).map((model) => {
+    agent === 'dsh' || agent === 'mistral-vibe'
+      ? (OFF_THINKING_WIRE_EFFORTS[id] ?? id)
+      : agent === 'qwen-code' && id === 'thinking'
+        ? 'default'
+        : id
+  return parseExternalCatalogModels(stdout).map((model) => {
     const levels = model.thinkingLevels ?? []
     const efforts = levels
       .map(({ id, label }) => ({ value: wireEffort(id), label }))

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, resolve } from 'node:path'
 import { resolveAbsoluteDirOverride } from '../../../../shared/file-access/absolute-dir-override'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import { writeFileAtomically } from '../../../filesystem/atomic-file-publication'
@@ -17,16 +17,8 @@ export function isOpenClaudeConfigDir(dir: string, env: NodeJS.ProcessEnv = proc
   if (leaf === 'openclaude' || leaf === '.openclaude') {
     return true
   }
-  const openClaudeHome = env.LLM_OPENCLAUDE_HOME?.trim()
+  const openClaudeHome = env.OPENCLAUDE_HOME?.trim()
   if (openClaudeHome && isAbsolute(openClaudeHome) && resolve(openClaudeHome) === normalized) {
-    return true
-  }
-  const workspace = env.LLM_WORKSPACE?.trim()
-  if (
-    workspace &&
-    isAbsolute(workspace) &&
-    resolve(join(workspace, '.runtime', 'clients', 'openclaude')) === normalized
-  ) {
     return true
   }
   return false

@@ -1,7 +1,6 @@
 import { windowsSystem32Binary } from '@orca/process-host/windows-system-binary'
 import { killLoginProcessTree, spawnLogin } from './login/codex-login-process-tree'
 import { billingActions } from './account-management/codex-api-key-registration'
-import { legacyCodexApiKey } from './credentials/codex-api-key'
 import type {
   CodexApiKeyUpdate,
   CodexRateLimitAccountsState
@@ -36,7 +35,6 @@ import type { HostAccountSignInChannel } from '../../shared/agent-accounts/host-
 
 export class CodexAccountService {
   // Serialize settings read-modify-write operations to prevent overlapping account changes losing updates.
-  private readonly initialImport?: Promise<unknown>
   private readonly mutations: HostAccountMutationQueue
   readonly accountMutationIdle = () => this.mutations.idle()
 
@@ -116,12 +114,6 @@ export class CodexAccountService {
     })
     // Host homes finish within this tick; a WSL home's check runs in the distro, off the main thread.
     void this.configMirror.safeSyncToManagedHomes()
-    const key = legacyCodexApiKey(store.getSettings().agentCmdOverrides?.['codex-api-cli'])
-    if (key) {
-      this.initialImport = this.serializeMutation(() =>
-        this.registration.saveApiKey({ key }, true)
-      ).catch(() => console.warn('[codex-accounts] Could not import the isolated API key.'))
-    }
   }
 
   /** Expose runtime-home status without preparing a launch home. */
@@ -130,7 +122,6 @@ export class CodexAccountService {
   }
 
   async listAccounts(): Promise<CodexRateLimitAccountsState> {
-    await this.initialImport
     return this.selection.list()
   }
 

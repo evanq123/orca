@@ -19,17 +19,12 @@ describe('ClaudeObservedConfigDirs OpenClaude isolation', () => {
     }
   })
 
-  it('recognizes OpenClaude config directories by name, LLM_OPENCLAUDE_HOME, and LLM_WORKSPACE', () => {
+  it('recognizes OpenClaude config directories by name and OPENCLAUDE_HOME', () => {
     expect(isOpenClaudeConfigDir('/home/user/.openclaude', {})).toBe(true)
-    expect(isOpenClaudeConfigDir('/workspace/llm/.runtime/clients/openclaude', {})).toBe(true)
-    expect(
-      isOpenClaudeConfigDir('/custom/oc-home', { LLM_OPENCLAUDE_HOME: '/custom/oc-home' })
-    ).toBe(true)
-    expect(
-      isOpenClaudeConfigDir('/workspace/llm/.runtime/clients/openclaude', {
-        LLM_WORKSPACE: '/workspace/llm'
-      })
-    ).toBe(true)
+    expect(isOpenClaudeConfigDir('/custom/openclaude', {})).toBe(true)
+    expect(isOpenClaudeConfigDir('/custom/oc-home', { OPENCLAUDE_HOME: '/custom/oc-home' })).toBe(
+      true
+    )
     expect(isOpenClaudeConfigDir('/home/user/.claude', {})).toBe(false)
     expect(isOpenClaudeConfigDir('/home/user/.claude-work', {})).toBe(false)
   })

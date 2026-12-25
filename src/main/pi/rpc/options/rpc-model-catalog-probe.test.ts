@@ -162,9 +162,9 @@ it('projects Pi thinkingLevelMap entries cleanly for local models including off,
     request: async () => ({
       models: [
         {
-          provider: 'llm-workspace',
-          id: 'gb300-1/vllm/nemochonk-flash-422b-mxfp4',
-          name: 'gb300-1/vllm/nemochonk-flash-422b-mxfp4',
+          provider: 'custom-gateway',
+          id: 'remote/model-a',
+          name: 'remote/model-a',
           reasoning: true,
           thinkingLevelMap: {
             off: null,
@@ -177,9 +177,9 @@ it('projects Pi thinkingLevelMap entries cleanly for local models including off,
           }
         },
         {
-          provider: 'llm-workspace',
-          id: 'gb300-1/vllm/inkling-2-mini',
-          name: 'gb300-1/vllm/inkling-2-mini',
+          provider: 'custom-gateway',
+          id: 'remote/model-b',
+          name: 'remote/model-b',
           reasoning: true,
           thinkingLevelMap: {
             off: 'none',
@@ -192,9 +192,9 @@ it('projects Pi thinkingLevelMap entries cleanly for local models including off,
           }
         },
         {
-          provider: 'llm-workspace',
-          id: 'strix/vllm/gemma4-31b',
-          name: 'strix/vllm/gemma4-31b',
+          provider: 'custom-gateway',
+          id: 'local/model-c',
+          name: 'local/model-c',
           reasoning: true,
           thinkingLevelMap: {
             off: 'none',
@@ -207,9 +207,9 @@ it('projects Pi thinkingLevelMap entries cleanly for local models including off,
           }
         },
         {
-          provider: 'llm-workspace',
-          id: 'strix/vllm/plain-model',
-          name: 'strix/vllm/plain-model',
+          provider: 'custom-gateway',
+          id: 'local/plain-model',
+          name: 'local/plain-model',
           reasoning: false
         }
       ]
@@ -220,23 +220,23 @@ it('projects Pi thinkingLevelMap entries cleanly for local models including off,
     models.map((m) => ({ id: m.id, label: m.label, efforts: m.efforts.map((e) => e.value) }))
   ).toEqual([
     {
-      id: 'llm-workspace/gb300-1/vllm/nemochonk-flash-422b-mxfp4',
-      label: 'gb300-1/vllm/nemochonk-flash-422b-mxfp4',
+      id: 'custom-gateway/remote/model-a',
+      label: 'remote/model-a',
       efforts: ['low', 'high', 'max']
     },
     {
-      id: 'llm-workspace/gb300-1/vllm/inkling-2-mini',
-      label: 'gb300-1/vllm/inkling-2-mini',
+      id: 'custom-gateway/remote/model-b',
+      label: 'remote/model-b',
       efforts: ['off', 'minimal', 'low', 'medium', 'high', 'xhigh']
     },
     {
-      id: 'llm-workspace/strix/vllm/gemma4-31b',
-      label: 'strix/vllm/gemma4-31b',
+      id: 'custom-gateway/local/model-c',
+      label: 'local/model-c',
       efforts: ['off', 'high']
     },
     {
-      id: 'llm-workspace/strix/vllm/plain-model',
-      label: 'strix/vllm/plain-model',
+      id: 'custom-gateway/local/plain-model',
+      label: 'local/plain-model',
       efforts: []
     }
   ])

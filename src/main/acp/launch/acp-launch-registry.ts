@@ -1,5 +1,4 @@
-import { vibeWorkspaceChatSpec, workspaceChatSpec } from './llm-workspace-launch-spec'
-import { CODEX_API_LAUNCH_SPEC } from './codex-api-launch-spec'
+import { customHarnessChatSpec, vibeChatSpec } from './custom-agent-launch-spec'
 import { join } from 'node:path'
 import { GROK_ACP_DIALECT } from '../acp-dialects/grok-dialect'
 import { OMP_ACP_DIALECT } from '../acp-dialects/omp-dialect'
@@ -205,10 +204,9 @@ const OMP_LAUNCH_SPEC: AcpLaunchSpec = {
 }
 
 export const ACP_LAUNCH_SPECS: readonly AcpLaunchSpec[] = [
-  workspaceChatSpec('openclaude'),
-  workspaceChatSpec('opencodex'),
-  vibeWorkspaceChatSpec(),
-  CODEX_API_LAUNCH_SPEC,
+  customHarnessChatSpec('openclaude'),
+  customHarnessChatSpec('opencodex'),
+  vibeChatSpec(),
   GROK_LAUNCH_SPEC,
   OPENCODE_LAUNCH_SPEC,
   OPENCODE2_LAUNCH_SPEC,

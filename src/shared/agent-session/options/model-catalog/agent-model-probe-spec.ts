@@ -4,9 +4,9 @@ import {
 } from '../../../source-control/ai/generation/commit-message-agent-spec'
 import { GROK_MODEL_LIST_ARGS, parseGrokModelList } from './grok-model-list-probe'
 import {
-  LLM_WORKSPACE_MODEL_LIST_ARGS,
-  parseLlmWorkspaceModels
-} from '../catalog-providers/agent-session-option-catalog-llm-workspace'
+  EXTERNAL_MODEL_LIST_ARGS,
+  parseExternalCatalogModels
+} from '../catalog-providers/agent-session-option-catalog-external'
 import { OMP_MODEL_LIST_ARGS, parseOmpModelList } from './omp-model-list-probe'
 import type { TuiAgent } from '../../../agent-launch/catalog/tui-agent'
 
@@ -53,8 +53,8 @@ const MODEL_DISCOVERY_ONLY_SPECS: Partial<Record<TuiAgent, AgentModelProbeSpec>>
     modelSource: 'dynamic',
     modelDiscovery: {
       binary: 'openclaude',
-      args: [...LLM_WORKSPACE_MODEL_LIST_ARGS],
-      parse: parseLlmWorkspaceModels
+      args: [...EXTERNAL_MODEL_LIST_ARGS],
+      parse: parseExternalCatalogModels
     },
     models: [],
     defaultModelId: ''
@@ -66,8 +66,8 @@ const MODEL_DISCOVERY_ONLY_SPECS: Partial<Record<TuiAgent, AgentModelProbeSpec>>
     modelSource: 'dynamic',
     modelDiscovery: {
       binary: 'opencodex',
-      args: [...LLM_WORKSPACE_MODEL_LIST_ARGS],
-      parse: parseLlmWorkspaceModels
+      args: [...EXTERNAL_MODEL_LIST_ARGS],
+      parse: parseExternalCatalogModels
     },
     models: [],
     defaultModelId: ''

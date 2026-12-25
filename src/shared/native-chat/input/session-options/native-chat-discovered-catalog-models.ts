@@ -1,8 +1,8 @@
 import { createClaudeCatalogOptions } from '../../../agent-session/options/catalog-providers/agent-session-option-catalog-claude-codex'
 import {
-  createLlmWorkspaceCatalogOptions,
-  isLlmWorkspaceAgent
-} from '../../../agent-session/options/catalog-providers/agent-session-option-catalog-llm-workspace'
+  createExternalHarnessCatalogOptions,
+  isExternalHarnessAgent
+} from '../../../agent-session/options/catalog-providers/agent-session-option-catalog-external'
 import { optionCatalogAgent } from '../../../agent-session/options/option-catalog-agent'
 import {
   getAgentSessionOptionCatalog,
@@ -31,13 +31,13 @@ export function catalogModelsFromModelDiscovery(
   result: NativeChatModelDiscoveryResult
 ): CatalogModel[] | null {
   const isClaude = optionCatalogAgent(agent) === 'claude'
-  const isWorkspaceHarness = isLlmWorkspaceAgent(agent)
+  const isExternalHarness = isExternalHarnessAgent(agent)
   if (
     !result.success ||
     result.models.length === 0 ||
     // Static fallback lists cannot stand in for the host's authoritative inventory.
     ((isClaude ||
-      isWorkspaceHarness ||
+      isExternalHarness ||
       getAgentSessionOptionCatalog(agent)?.discoveredModelsAreAuthoritative) &&
       result.catalogOrigin !== 'probe')
   ) {
@@ -56,8 +56,8 @@ export function catalogModelsFromModelDiscovery(
           effortLevelIds: model.thinkingLevels?.map(({ id }) => id) ?? [],
           supportsFastMode: model.supportsFastMode
         })
-      : isWorkspaceHarness
-        ? createLlmWorkspaceCatalogOptions({
+      : isExternalHarness
+        ? createExternalHarnessCatalogOptions({
             agent,
             effortLevelIds: model.thinkingLevels?.map(({ id }) => id) ?? [],
             defaultEffort: model.defaultThinkingLevel
@@ -72,7 +72,7 @@ export function mergeDiscoveredCatalogModels(
   catalog: AgentSessionOptionCatalog,
   discovered: readonly CatalogModel[]
 ): CatalogModel[] {
-  if (optionCatalogAgent(agent) === 'claude' || isLlmWorkspaceAgent(agent)) {
+  if (optionCatalogAgent(agent) === 'claude' || isExternalHarnessAgent(agent)) {
     return [...discovered]
   }
   return catalog.discoveredModelsAreAuthoritative

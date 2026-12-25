@@ -13,10 +13,10 @@ import {
 import { GROK_SESSION_OPTION_CATALOG } from './catalog-providers/agent-session-option-catalog-grok'
 import { MUSE_SESSION_OPTION_CATALOG } from './catalog-providers/agent-session-option-catalog-muse'
 import {
-  workspaceLaunchCatalog,
+  externalLaunchCatalog,
   OPENCLAUDE_SESSION_OPTION_CATALOG,
   OPENCODEX_SESSION_OPTION_CATALOG
-} from './catalog-providers/agent-session-option-catalog-llm-workspace'
+} from './catalog-providers/agent-session-option-catalog-external'
 import { OMP_SESSION_OPTION_CATALOG } from './catalog-providers/agent-session-option-catalog-omp'
 import { PI_LAUNCH_OPTION_CATALOG } from './catalog-providers/agent-session-option-catalog-pi'
 import type {
@@ -100,21 +100,12 @@ export function sessionOptionValueIsValid(value: unknown): value is SessionOptio
 const LAUNCH_CATALOGS: AgentSessionOptionCatalogMap = {
   copilot: COPILOT_LAUNCH_OPTION_CATALOG,
   pi: PI_LAUNCH_OPTION_CATALOG,
-  'codex-api-cli': {
-    supportsWorkerLaunchPreferences: true,
-    discoveredModelsAreAuthoritative: true,
-    models: [],
-    modelApply: CODEX_SESSION_OPTION_CATALOG.modelApply,
-    unknownModelOptions: CODEX_SESSION_OPTION_CATALOG.unknownModelOptions?.filter(
-      (option) => option.id === 'effort'
-    )
-  },
-  opencode: workspaceLaunchCatalog('opencode'),
-  opencode2: workspaceLaunchCatalog('opencode2'),
-  'qwen-code': workspaceLaunchCatalog('qwen-code'),
-  hermes: workspaceLaunchCatalog('hermes'),
-  dsh: workspaceLaunchCatalog('dsh'),
-  'mistral-vibe': workspaceLaunchCatalog('mistral-vibe')
+  opencode: externalLaunchCatalog('opencode'),
+  opencode2: externalLaunchCatalog('opencode2'),
+  'qwen-code': externalLaunchCatalog('qwen-code'),
+  hermes: externalLaunchCatalog('hermes'),
+  dsh: externalLaunchCatalog('dsh'),
+  'mistral-vibe': externalLaunchCatalog('mistral-vibe')
 }
 
 export function getAgentSessionOptionLaunchCatalog(

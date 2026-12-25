@@ -1,8 +1,6 @@
 import type { TuiAgentConfigSource } from './tui-agent-config-types'
 
-export function isolatedCodexConfig(
-  detectCmd: 'codex-api-cli' | 'opencodex'
-): TuiAgentConfigSource {
+export function isolatedCodexConfig(detectCmd: 'opencodex'): TuiAgentConfigSource {
   return {
     detectCmd,
     promptInjectionMode: 'argv',

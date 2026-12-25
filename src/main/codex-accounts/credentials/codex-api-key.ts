@@ -1,5 +1,3 @@
-import { lstatSync, readFileSync } from 'node:fs'
-import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { writeFileAtomically } from '../../filesystem/atomic-file-publication'
 
@@ -44,27 +42,4 @@ export function writeApiKey(home: string, key: string): void {
     }),
     { mode: 0o600 }
   )
-}
-
-export function legacyCodexApiKey(launcher: string | undefined): string | null {
-  if (!process.env.LLM_WORKSPACE || launcher !== join(homedir(), '.local/bin/codex-api-cli')) {
-    return null
-  }
-  const home = join(homedir(), '.codex-api')
-  const file = join(home, 'auth.json')
-  try {
-    const info = lstatSync(file)
-    if (
-      !lstatSync(home).isDirectory() ||
-      !info.isFile() ||
-      info.size > 8192 ||
-      info.uid !== process.getuid?.() ||
-      (info.mode & 0o077) !== 0
-    ) {
-      return null
-    }
-    return storedApiKey(readFileSync(file, 'utf8'))
-  } catch {
-    return null
-  }
 }

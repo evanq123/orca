@@ -16,14 +16,11 @@ import type {
 export async function saveCodexApiKey(
   dependencies: CodexAccountRegistrationDependencies,
   add: CodexAccountRegistration['add'],
-  update: CodexApiKeyUpdate,
-  migrate = false
+  update: CodexApiKeyUpdate
 ): Promise<CodexRateLimitAccountsState> {
   const key = checkedApiKey(update.key)
   if (!update.accountId) {
-    return add({ runtime: 'host' }, async (home) => writeApiKey(home, key), {
-      migrate
-    })
+    return add({ runtime: 'host' }, async (home) => writeApiKey(home, key), true)
   }
   const account = dependencies.selection.requireAccount(update.accountId)
   if (account.authKind !== 'api-key' || account.managedHomeRuntime !== 'host') {
@@ -100,18 +97,4 @@ export function apiKeyIdentity(accounts: CodexManagedAccount[]) {
     label = `OpenAI API key ${i}`
   }
   return { email: label, providerAccountId: null, workspaceAccountId: null, workspaceLabel: null }
-}
-
-export function persistImportedKey(
-  dependencies: CodexAccountRegistrationDependencies,
-  account: CodexManagedAccount
-) {
-  const settings = dependencies.store.getSettings()
-  // Consume the old launcher flag in the same write so removing the account stays permanent.
-  const agentCmdOverrides = { ...settings.agentCmdOverrides }
-  delete agentCmdOverrides['codex-api-cli']
-  dependencies.selection.saveSettings({
-    codexManagedAccounts: [...settings.codexManagedAccounts, account],
-    agentCmdOverrides
-  })
 }

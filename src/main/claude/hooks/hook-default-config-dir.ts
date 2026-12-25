@@ -11,12 +11,7 @@ export function hookDefaultConfigDir(settings: ClaudeCompatibleHookSettings): st
   const homeDir = homedir()
   const fallback = join(homeDir, settings.configDirName)
   if (settings.configDirName === '.openclaude') {
-    const explicit = resolveHomeDirOverride(process.env.LLM_OPENCLAUDE_HOME, homeDir)
-    if (explicit) {
-      return explicit
-    }
-    const workspace = resolveHomeDirOverride(process.env.LLM_WORKSPACE, homeDir)
-    return workspace ? join(workspace, '.runtime', 'clients', 'openclaude') : fallback
+    return resolveHomeDirOverride(process.env.OPENCLAUDE_HOME, homeDir) ?? fallback
   }
   if (settings.configDirName !== '.claude') {
     return fallback

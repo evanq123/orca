@@ -10,7 +10,6 @@ export const SKILLS_CLI_AGENT_KEY_BY_TUI_AGENT = {
   openclaude: 'claude-code',
   codex: 'codex',
   opencodex: null,
-  'codex-api-cli': null,
   autohand: 'autohand-code',
   opencode: 'opencode',
   opencode2: 'opencode',

@@ -9,7 +9,6 @@ const ICONABLE_AGENT_TYPES: Record<TerminalAgent, true> = {
   openclaude: true,
   codex: true,
   opencodex: true,
-  'codex-api-cli': true,
   autohand: true,
   opencode: true,
   opencode2: true,

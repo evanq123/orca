@@ -73,7 +73,6 @@ const TUI_AGENT_CONFIG_SOURCE: Record<TuiAgent, TuiAgentConfigSource> = {
     submitRetryDelayMs: 1200
   },
   opencodex: isolatedCodexConfig('opencodex'),
-  'codex-api-cli': isolatedCodexConfig('codex-api-cli'),
   autohand: { detectCmd: 'autohand', promptInjectionMode: 'stdin-after-start' },
   ante: {
     detectCmd: 'ante',

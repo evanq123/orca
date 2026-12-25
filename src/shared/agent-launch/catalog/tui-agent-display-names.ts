@@ -8,7 +8,6 @@ export const TUI_AGENT_DISPLAY_NAMES: Record<TuiAgent, string> = {
   openclaude: 'OpenClaude',
   codex: 'Codex',
   opencodex: 'OpenCodex',
-  'codex-api-cli': 'Codex API',
   devin: 'Devin',
   ante: 'Ante',
   trae: 'Trae',
@@ -53,10 +52,7 @@ export const TUI_AGENT_DISPLAY_NAMES: Record<TuiAgent, string> = {
   jcode: 'Jcode'
 }
 
-/** Keep labels for historic sessions, but only list agents that can start new ones. */
-export const ALL_TUI_AGENTS = Object.keys(TUI_AGENT_DISPLAY_NAMES).filter(
-  (id) => id !== 'codex-api-cli'
-) as readonly TuiAgent[]
+export const ALL_TUI_AGENTS = Object.keys(TUI_AGENT_DISPLAY_NAMES) as readonly TuiAgent[]
 
 /** The display name of `agent`, or null when it names no TUI agent. */
 export function tuiAgentDisplayName(agent: string): string | null {

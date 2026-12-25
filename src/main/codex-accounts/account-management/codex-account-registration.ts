@@ -1,5 +1,5 @@
 import { replaceCodexAuth } from '../../codex/structured/launch/codex-auth-epoch'
-import { apiKeyIdentity, persistImportedKey, saveCodexApiKey } from './codex-api-key-registration'
+import { apiKeyIdentity, saveCodexApiKey } from './codex-api-key-registration'
 import { randomUUID } from 'node:crypto'
 import { copyFileSync, mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
@@ -68,14 +68,14 @@ function removeStagingHome(stagingHomePath: string): void {
 export class CodexAccountRegistration {
   constructor(private readonly dependencies: CodexAccountRegistrationDependencies) {}
 
-  saveApiKey(update: CodexApiKeyUpdate, migrate = false) {
-    return saveCodexApiKey(this.dependencies, this.add.bind(this), update, migrate)
+  saveApiKey(update: CodexApiKeyUpdate) {
+    return saveCodexApiKey(this.dependencies, this.add.bind(this), update)
   }
 
   async add(
     target?: CodexAccountAddTarget,
     login: (managedHomePath: string) => Promise<void> = this.dependencies.login,
-    api?: { migrate: boolean }
+    apiKey = false
   ): Promise<CodexRateLimitAccountsState> {
     const accountId = randomUUID()
     const managedHome = await this.dependencies.managedHomes.create(accountId, target)
@@ -83,7 +83,7 @@ export class CodexAccountRegistration {
     try {
       await this.prepareManagedHomeForLogin(managedHomePath, accountId)
       await login(managedHomePath)
-      return await this.persistCapturedAccount(accountId, managedHome, api)
+      return await this.persistCapturedAccount(accountId, managedHome, apiKey)
     } catch (error) {
       await this.dependencies.managedHomes.removeUnlessUnproven(error, managedHomePath, accountId)
       throw error
@@ -239,9 +239,9 @@ export class CodexAccountRegistration {
   private async persistCapturedAccount(
     accountId: string,
     managedHome: ManagedCodexHomeLocation,
-    api?: { migrate: boolean }
+    apiKey = false
   ): Promise<CodexRateLimitAccountsState> {
-    const identity = api
+    const identity = apiKey
       ? apiKeyIdentity(this.dependencies.store.getSettings().codexManagedAccounts)
       : await this.dependencies.readIdentityFromHome(managedHome.managedHomePath, accountId)
     if (!identity.email) {
@@ -250,7 +250,7 @@ export class CodexAccountRegistration {
     const now = Date.now()
     const account: CodexManagedAccount = {
       id: accountId,
-      ...(api ? { authKind: 'api-key' } : {}),
+      ...(apiKey ? { authKind: 'api-key' } : {}),
       email: identity.email,
       managedHomePath: managedHome.managedHomePath,
       managedHomeRuntime: managedHome.managedHomeRuntime,
@@ -266,10 +266,6 @@ export class CodexAccountRegistration {
 
     const settings = this.dependencies.store.getSettings()
     const selection = normalizeCodexRuntimeSelection(settings)
-    if (api?.migrate) {
-      persistImportedKey(this.dependencies, account)
-      return this.dependencies.selection.snapshot()
-    }
     const targetSelection = getCodexSelectionTargetForAccount(account)
     this.dependencies.selection.saveSettings({
       codexManagedAccounts: [...settings.codexManagedAccounts, account],

@@ -1,4 +1,4 @@
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 import type { AcpLaunchSpec } from './acp-launch-contract'
 import { directoryAccountBinding } from './acp-account-binding'
 import { deliverVibeInstructions } from './acp-instructions'
@@ -7,25 +7,45 @@ import {
   type StructuredAgentResumeInvocation
 } from '../../native-chat/conversation-adoption/structured-agent-cli-conversations'
 import {
-  LLM_WORKSPACE_MODEL_LIST_ARGS,
-  type LlmWorkspaceAgent,
-  workspaceAcpModels
-} from '../../../shared/agent-session/options/catalog-providers/agent-session-option-catalog-llm-workspace'
+  EXTERNAL_MODEL_LIST_ARGS,
+  type ExternalHarnessAgent,
+  externalAcpModels
+} from '../../../shared/agent-session/options/catalog-providers/agent-session-option-catalog-external'
 
-export function workspaceChatSpec(agent: LlmWorkspaceAgent): AcpLaunchSpec {
+function userBinDirectories(homePath: string): string[] {
+  return process.platform === 'win32'
+    ? [join(homePath, '.local', 'bin'), join(homePath, 'AppData', 'Local', 'Programs')]
+    : [join(homePath, '.local', 'bin')]
+}
+
+function externalCatalogFiles(env: Readonly<Record<string, string>>): string[] {
+  const catalogFile = env.ORCA_MODEL_CATALOG_FILE?.trim()
+  return catalogFile ? [catalogFile] : []
+}
+
+function configuredOpenClaudePlugins(env: Readonly<Record<string, string>>): string[] {
+  const raw = env.OPENCLAUDE_PLUGINS?.trim()
+  return raw
+    ? raw
+        .split(delimiter)
+        .map((entry) => entry.trim())
+        .filter(Boolean)
+    : []
+}
+
+export function customHarnessChatSpec(agent: ExternalHarnessAgent): AcpLaunchSpec {
   const claude = agent === 'openclaude'
-  const variable = claude ? 'LLM_OPENCLAUDE_HOME' : 'LLM_OPENCODEX_HOME'
+  const variable = claude ? 'OPENCLAUDE_HOME' : 'OPENCODEX_HOME'
   return {
     agent,
     command: agent,
-    args: ({ model }) => ['--llmctl-acp', ...(model ? ['--model', model] : [])],
+    args: ({ model }) => ['--acp', ...(model ? ['--model', model] : [])],
     launchesWithModel: true,
     env: {},
     dialect: {
       needsModelList: true,
       compactCommand: '/compact',
-      // The Claude adapter exposes Plan as a value of its permission mode option and an
-      // Ultracode toggle; declaring them offers /plan and the Ultracode effort tier.
+      // Claude ACP exposes Plan via permission mode and an Ultracode toggle.
       ...(claude
         ? {
             interactionModes: { default: 'default', plan: 'plan' },
@@ -35,24 +55,20 @@ export function workspaceChatSpec(agent: LlmWorkspaceAgent): AcpLaunchSpec {
         : {})
     },
     loginCommand: [],
-    account: directoryAccountBinding(variable, (home, env) =>
-      env.LLM_WORKSPACE
-        ? join(env.LLM_WORKSPACE, '.runtime', 'clients', agent)
-        : join(home, `.${agent}`)
-    ),
-    installDirectories: ({ homePath }) => [join(homePath, '.local', 'bin')],
-    modelConfigFiles: ({ env }) =>
-      env[variable]
-        ? [
-            join(env[variable], 'models.json'),
-            join(env[variable], claude ? 'settings.json' : 'config.toml'),
-            join(env[variable], '..', '..', 'catalog.json')
-          ]
-        : [],
+    account: directoryAccountBinding(variable, (home) => join(home, `.${agent}`)),
+    installDirectories: ({ homePath }) => userBinDirectories(homePath),
+    modelConfigFiles: ({ env, homePath }) => {
+      const home = env[variable]?.trim() || join(homePath, `.${agent}`)
+      return [
+        join(home, 'models.json'),
+        join(home, claude ? 'settings.json' : 'config.toml'),
+        ...externalCatalogFiles(env)
+      ]
+    },
     modelDiscovery: {
       kind: 'command',
-      args: LLM_WORKSPACE_MODEL_LIST_ARGS,
-      parse: (stdout) => workspaceAcpModels(agent, stdout),
+      args: EXTERNAL_MODEL_LIST_ARGS,
+      parse: (stdout) => externalAcpModels(agent, stdout),
       listingNamesConfiguredModel: true
     },
     permissionModeConfig: {
@@ -70,20 +86,16 @@ export function workspaceChatSpec(agent: LlmWorkspaceAgent): AcpLaunchSpec {
       withoutText: true,
       launch: async ({ text, env }) => {
         if (!claude) {
-          return { env: { LLM_OPENCODEX_INSTRUCTIONS: text } }
+          return { env: { OPENCODEX_INSTRUCTIONS: text } }
         }
+        const plugins = configuredOpenClaudePlugins(env)
         const sessionMeta = {
           systemPrompt: { append: text },
-          ...(env.LLM_WORKSPACE
+          ...(plugins.length > 0
             ? {
                 claudeCode: {
                   options: {
-                    plugins: [
-                      {
-                        type: 'local',
-                        path: join(env.LLM_WORKSPACE, 'clients', 'openclaude', 'router')
-                      }
-                    ]
+                    plugins: plugins.map((path) => ({ type: 'local', path }))
                   }
                 }
               }
@@ -128,12 +140,13 @@ function parseVibeResumeArgs(args: readonly string[]): StructuredAgentResumeInvo
   return { target: null, ...(scoped ? { scope: 'cwd' as const } : {}) }
 }
 
-export function vibeWorkspaceChatSpec(): AcpLaunchSpec {
-  const variable = 'LLM_VIBE_HOME'
+export function vibeChatSpec(): AcpLaunchSpec {
+  const variable = 'VIBE_HOME'
   return {
     agent: 'mistral-vibe',
-    command: 'vibe',
-    args: () => ['--llmctl-acp'],
+    command: 'vibe-acp',
+    ignoreAgentCommandSetting: true,
+    args: () => [],
     commandSettingArgs: () => [],
     userLaunchArgs: () => [],
     env: {},
@@ -144,20 +157,14 @@ export function vibeWorkspaceChatSpec(): AcpLaunchSpec {
       keepStricterAdoptedMode: true
     },
     loginCommand: [],
-    account: directoryAccountBinding(variable, (home, env) =>
-      env.LLM_WORKSPACE
-        ? join(env.LLM_WORKSPACE, '.runtime', 'clients', 'vibe')
-        : join(home, '.vibe')
-    ),
-    installDirectories: ({ homePath }) => [join(homePath, '.local', 'bin')],
-    modelConfigFiles: ({ env }) =>
-      env[variable]
-        ? [join(env[variable], 'config.toml'), join(env[variable], '..', '..', 'catalog.json')]
-        : [],
+    account: directoryAccountBinding(variable, (home) => join(home, '.vibe')),
+    installDirectories: ({ homePath }) => userBinDirectories(homePath),
+    modelConfigFiles: ({ env, homePath }) => {
+      const home = env[variable]?.trim() || join(homePath, '.vibe')
+      return [join(home, 'config.toml'), ...externalCatalogFiles(env)]
+    },
     modelDiscovery: {
-      kind: 'command',
-      args: LLM_WORKSPACE_MODEL_LIST_ARGS,
-      parse: (stdout) => workspaceAcpModels('mistral-vibe', stdout),
+      kind: 'session',
       listingNamesConfiguredModel: true
     },
     permissionModeConfig: {

@@ -25,7 +25,6 @@ const FALLBACKS: Partial<
   droid: { 'accept-edits': 'ask' },
   hermes: { auto: 'ask' },
   opencodex: { 'accept-edits': 'ask', auto: 'ask' },
-  'codex-api-cli': { 'accept-edits': 'ask', auto: 'ask' },
   grok: { 'accept-edits': 'ask', auto: 'ask' },
   opencode: { 'accept-edits': 'ask', auto: 'ask' },
   opencode2: { 'accept-edits': 'ask', auto: 'ask' },

@@ -88,7 +88,6 @@ export function pickTuiAgent(
   const detectedSet = detected instanceof Set ? detected : new Set(detected)
   // Another build's host can name an agent this one doesn't know as its default.
   if (
-    preferred !== 'codex-api-cli' &&
     isTuiAgent(preferred) &&
     (detectedSet.has(preferred) || chosenUsable?.(preferred)) &&
     !disabledSet.has(preferred)
@@ -105,9 +104,6 @@ export function pickTuiAgent(
 
 /** A saved default naming an agent this build doesn't know falls back to automatic selection. */
 export function normalizeDefaultTuiAgent(value: unknown): TuiAgent | 'blank' | null {
-  if (value === 'codex-api-cli') {
-    return 'codex'
-  }
   return value === 'blank' || isTuiAgent(value) ? value : null
 }
 
@@ -157,5 +153,5 @@ export function filterEnabledTuiAgents<T extends TuiAgent>(
   disabled?: Iterable<unknown> | null
 ): T[] {
   const disabledSet = new Set(normalizeDisabledTuiAgents(disabled))
-  return [...agents].filter((agent) => agent !== 'codex-api-cli' && !disabledSet.has(agent))
+  return [...agents].filter((agent) => !disabledSet.has(agent))
 }
