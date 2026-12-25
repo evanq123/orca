@@ -1,11 +1,21 @@
-// Legacy slot paths and conversation migrations only. Live chats use agy session storage.
+// Per-chat `--app-data-dir` slots for `agy acp`: isolated conversation stores with shared auth,
+// settings, plugin data, MCP credentials and installation identity, plus recoverable lazy migration
+// from canonical stores.
+
+import { randomUUID } from 'node:crypto'
+import { constants } from 'node:fs'
 import * as fs from 'node:fs/promises'
-import { basename, isAbsolute, join, relative, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { ANTIGRAVITY_ACP_HOME } from '../../shared/agent-session/lifecycle/provider-handles/antigravity-session-origin'
 import { nativeChatScratchFolderName } from '../native-chat/conversation-files/native-chat-scratch-folder'
+import { clearStaleAgyOverrideAuthStateAt } from './agy-acp-auth-state'
+import { KEYRING_MARKER, keepAgySessionKeyringFallback } from './agy-credential-presence'
+import { KEYRING_FALLBACK_FUTURE_SKEW_MS } from './native-credential-backend'
+import { copyAgyLoginIntoAppDataDir } from './agy-login-copy'
 import { antigravitySessionSlotsRoot } from './agy-stranded-login'
 import { isSafeAntigravityConversationId } from './antigravity-brain-paths'
 import { linkAntigravityFolder } from './antigravity-chat-user-skills'
+import { shareAntigravityInstallationId } from './antigravity-installation-id'
 import { linkAntigravitySlotPluginBin } from './antigravity-plugin-bin'
 import {
   removeStagedMigrationFiles,
@@ -19,10 +29,100 @@ import {
   withAntigravitySlotTurns
 } from './antigravity-session-slot-lookup'
 
+const FB = ['EXDEV', 'EPERM', 'ENOTSUP', 'ENOSYS', 'EACCES'] as const
 const hasCode = (e: unknown, ...c: readonly string[]) =>
   typeof e === 'object' && e !== null && 'code' in e && c.includes(String(e.code))
+const ignore =
+  (...c: readonly string[]) =>
+  (e: unknown) => {
+    if (!hasCode(e, ...c)) {
+      throw e
+    }
+  }
 const statSafe = <T>(p: Promise<T>): Promise<T | null> =>
   p.catch((e: unknown) => (hasCode(e, 'ENOENT', 'ENOTDIR') ? null : Promise.reject(e)))
+
+/** Links a slot's copy of shared agy state to the canonical file. `seed` creates a missing canonical
+ *  MCP token file; `linkMissing` links even without a canonical file, so the first writer creates
+ *  it through the link and every slot keeps sharing it. */
+async function linkSharedFile(
+  src: string,
+  dst: string,
+  plat: NodeJS.Platform,
+  seed: boolean,
+  linkMissing: boolean
+): Promise<void> {
+  if (seed && !(await statSafe(fs.lstat(src)))) {
+    await fs.mkdir(dirname(src), { recursive: true, mode: 0o700 })
+    await fs.writeFile(src, '{}\n', { flag: 'wx', mode: 0o600 }).catch(ignore('EEXIST'))
+  }
+  const [s, c] = await Promise.all([statSafe(fs.stat(src)), statSafe(fs.lstat(dst))])
+  if ((!s && !linkMissing) || (s && !s.isFile())) {
+    if (!s && c?.isSymbolicLink()) {
+      await fs.rm(dst, { force: true })
+    }
+    return
+  }
+  if (!s) {
+    if (c?.isFile()) {
+      return
+    }
+    if (c?.isSymbolicLink() && (await fs.readlink(dst).catch(() => null)) === src) {
+      return
+    }
+    if (c) {
+      await fs.rm(dst, { force: true })
+    }
+    await fs.symlink(src, dst, 'file').catch(ignore('EEXIST', ...FB))
+    return
+  }
+  const same =
+    plat !== 'win32'
+      ? c?.isSymbolicLink() && (await fs.readlink(dst).catch(() => null)) === src
+      : Boolean(c?.isFile() && c.dev === s.dev && c.ino === s.ino && s.ino !== 0)
+  if (same) {
+    return
+  }
+  await fs.rm(dst, { force: true })
+  if (plat !== 'win32') {
+    await fs.symlink(src, dst, 'file').catch(ignore('EEXIST', ...FB))
+    return
+  }
+  const fb = (fn: () => Promise<void>) => (e: unknown) =>
+    hasCode(e, ...FB) ? fn() : Promise.reject(e)
+  await fs
+    .link(src, dst)
+    .catch(fb(() => fs.symlink(src, dst, 'file').catch(fb(() => fs.copyFile(src, dst)))))
+}
+
+async function syncCopy(
+  src: string,
+  dst: string,
+  plat: NodeJS.Platform,
+  keepTime = false
+): Promise<void> {
+  const st = await statSafe(keepTime ? fs.lstat(src) : fs.stat(src))
+  if (!st?.isFile() || (keepTime && Date.now() - st.mtimeMs < -KEYRING_FALLBACK_FUTURE_SKEW_MS)) {
+    return fs.rm(dst, { force: true })
+  }
+  const cur = await statSafe(fs.lstat(dst))
+  if (cur?.isFile() && cur.size === st.size && Math.trunc(cur.mtimeMs) === Math.trunc(st.mtimeMs)) {
+    return
+  }
+  await fs.mkdir(dirname(dst), { recursive: true, mode: 0o700 })
+  const tmp = `${dst}.${process.pid}-${randomUUID()}.tmp`
+  try {
+    await fs.copyFile(src, tmp, constants.COPYFILE_EXCL)
+    if (!keepTime && plat !== 'win32') {
+      await fs.chmod(tmp, 0o600)
+    }
+    await fs.utimes(tmp, st.atime, st.mtime)
+    await fs.rename(tmp, dst)
+  } catch (e) {
+    await fs.rm(tmp, { force: true }).catch(() => undefined)
+    throw e
+  }
+}
 
 export { antigravitySessionSlotsRoot, withAntigravitySlotTurn }
 
@@ -154,6 +254,35 @@ export async function prepareAntigravitySessionStore(input: {
       .catch((e: unknown) => {
         console.warn('[antigravity] shared mcp not unlinked from the session slot:', slotDir, e)
       })
+    const mcp = 'mcp_oauth_tokens.json'
+    await linkSharedFile(
+      join(canon, mcp),
+      join(slotDir, mcp),
+      plat,
+      input.isOrcaOwnedHome,
+      canonExists
+    )
+    await shareAntigravityInstallationId(canon, slotDir, (source, target) =>
+      linkSharedFile(source, target, plat, false, false)
+    )
+    await syncCopy(join(canon, 'settings.json'), join(slotDir, 'settings.json'), plat)
+    const login = await copyAgyLoginIntoAppDataDir(
+      slotDir,
+      input.userHome,
+      input.isGoogleLogin,
+      input.env
+    )
+    if (login === 'pending') {
+      throw new Error('Antigravity is switching accounts; try again in a moment.')
+    }
+    if (!login || !(await keepAgySessionKeyringFallback(input, slotDir).catch(() => false))) {
+      await syncCopy(join(canon, KEYRING_MARKER), join(slotDir, KEYRING_MARKER), plat, true).catch(
+        () => undefined
+      )
+    }
+    if (input.clearOverrideAuthState) {
+      await clearStaleAgyOverrideAuthStateAt(join(slotDir, 'cache', 'acp-auth-state.json'))
+    }
     const usePreSlot = Boolean(
       preSlotSource &&
       input.resumeNativeId &&

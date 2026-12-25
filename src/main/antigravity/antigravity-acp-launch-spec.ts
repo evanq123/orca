@@ -70,6 +70,7 @@ import {
 } from './antigravity-cli-settings'
 import { resolveAntigravityProcessCwd } from './antigravity-process-cwd'
 import { readAntigravityOwnHttpMcpServers } from './antigravity-own-mcp-servers'
+import { ANTIGRAVITY_SESSION_STORE_HOOKS } from './antigravity-session-store-hooks'
 import { observeAntigravityTurnRetries } from './antigravity-turn-retries'
 import { classifyAntigravityAuthError } from './antigravity-oauth-network-error'
 
@@ -196,6 +197,8 @@ const ANTIGRAVITY_AGY_LAUNCH_SPEC = {
   transcriptImport: ANTIGRAVITY_TRANSCRIPT_IMPORT,
   observeChildSessions: observeAntigravityChildSessions,
   sessionHistory: ANTIGRAVITY_SESSION_HISTORY,
+  // Each Antigravity chat runs its own `agy acp` process with an isolated `--app-data-dir` slot.
+  ...ANTIGRAVITY_SESSION_STORE_HOOKS,
   privateTempDirectory: true,
   // `session/load` replays the whole conversation, which the chat already holds.
   resumePreference: 'resume',
