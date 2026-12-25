@@ -3,6 +3,7 @@ import {
   hasReachedAppVersion,
   parseCliVersion
 } from '../../../../shared/app-lifecycle/identity/app-version'
+import { BACKGROUND_PROBE_NO_INSTALL_ENV } from '../../../lib/background-probe-no-install-env'
 import type { AntigravityCredentialSlot } from '../../../antigravity/native-credential-slot'
 
 // agy 1.5.22+ `usage` uses silent auth only; print mode can fall back to browser OAuth (#65208).
@@ -23,7 +24,10 @@ export function antigravityUsageArgsForVersion(_version: string): readonly strin
 export const ANTIGRAVITY_USAGE_TIMEOUT_MS = 30_000
 
 // Disable background updater to avoid Windows console/focus theft (#27390) and CLI updates during quota probes; agy 1.4.2 requires true, not 1.
-export const ANTIGRAVITY_PROBE_ENV = { AGY_CLI_DISABLE_AUTO_UPDATE: 'true' } as const
+export const ANTIGRAVITY_PROBE_ENV = {
+  AGY_CLI_DISABLE_AUTO_UPDATE: 'true',
+  ...BACKGROUND_PROBE_NO_INSTALL_ENV
+} as const
 
 // Only versions with a dedicated usage subcommand can be monitored.
 export const ANTIGRAVITY_MIN_USAGE_VERSION = '1.5.22'

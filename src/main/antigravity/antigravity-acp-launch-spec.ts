@@ -70,6 +70,7 @@ import {
 } from './antigravity-cli-settings'
 import { resolveAntigravityProcessCwd } from './antigravity-process-cwd'
 import { readAntigravityOwnHttpMcpServers } from './antigravity-own-mcp-servers'
+import { observeAntigravityTurnRetries } from './antigravity-turn-retries'
 import { classifyAntigravityAuthError } from './antigravity-oauth-network-error'
 
 // Chats and terminals share agy's conversation store when a chat runs the host's `agy acp`. A bare
@@ -127,6 +128,7 @@ const ANTIGRAVITY_AGY_LAUNCH_SPEC = {
     }
   },
   classifyAuthError: classifyAntigravityAuthError,
+  observeTurnRetries: observeAntigravityTurnRetries,
   loginCommand: agentSessionSetupFor('antigravity')?.loginCommand ?? [],
   modelDiscovery: agySessionModelDiscovery(),
   modelConfigFiles: ({ env, homePath }) =>

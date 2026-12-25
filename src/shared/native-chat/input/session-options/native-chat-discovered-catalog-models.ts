@@ -51,6 +51,7 @@ export function catalogModelsFromModelDiscovery(
     ...(model.contextWindowTokens ? { contextWindowTokens: model.contextWindowTokens } : {}),
     ...(model.resolvedModel ? { resolvedModel: model.resolvedModel } : {}),
     ...(model.defaultThinkingLevel ? { declaredDefaultEffort: model.defaultThinkingLevel } : {}),
+    ...(model.hidden ? { hidden: true } : {}),
     options: isClaude
       ? createClaudeCatalogOptions({
           effortLevelIds: model.thinkingLevels?.map(({ id }) => id) ?? [],

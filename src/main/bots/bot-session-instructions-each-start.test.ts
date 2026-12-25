@@ -39,6 +39,7 @@ describe('standing instructions on every start', () => {
       aug: true,
       kilo: true,
       'mimo-code': true,
+      muse: false,
       gemini: true,
       droid: true,
       'qwen-code': true,

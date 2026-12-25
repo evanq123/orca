@@ -1,6 +1,7 @@
 import { acpEffortOption, acpSelectByCategory, acpWithCurrentMode } from './acp-select-choices'
 import { AcpSharedPlanMode } from './acp-shared-plan-mode'
 import * as menu from './acp-model-menu'
+import { AcpSessionModelListing } from './acp-session-model-listing'
 export type { AcpOptionWrite } from './acp-model-menu'
 import { acpInitializeForkSupport } from '../capabilities/acp-fork-support'
 import { acpSessionSlashCommand, isAcpWithheldCommand } from './acp-session-slash-command'
@@ -10,9 +11,7 @@ import type { AgentSessionOptionsResult } from '../../../shared/agent-session/op
 import type { AcpDialect } from '../acp-dialects/acp-dialect'
 import {
   unpickedSessionConfiguredChoice,
-  withLiveCatalogListing,
-  type AgentModelCatalogConfiguredChoice,
-  type AgentModelCatalogLiveListing
+  type AgentModelCatalogConfiguredChoice
 } from '../../native-chat/agent-model-catalog/agent-model-catalog-entry'
 
 import type {
@@ -314,9 +313,7 @@ export class AcpStructuredOptions {
     })
   }
 
-  startListing(): AgentModelCatalogLiveListing {
-    return withLiveCatalogListing(this.read(), this.configuredDefault()).catalogListing
-  }
+  readonly modelListing = new AcpSessionModelListing(this)
 
   reported(): Readonly<Record<string, string>> {
     const { current } = this.read()
