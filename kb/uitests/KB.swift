@@ -127,7 +127,7 @@ final class KB: XCTestCase {
   func testHome() {
     continueAfterFailure = true; tag = "home-"
     app.launch(); wait(6)
-    let skip = app.buttons["Skip notifications for now"].firstMatch; if skip.exists { tapIn(skip); wait(3) }
+    for l in ["Use chat", "Skip notifications for now"] { let b = app.buttons[l].firstMatch; if b.waitForExistence(timeout: 4) { tapIn(b); wait(3) } }
     let tab = app.buttons["Sessions"].firstMatch
     if tab.waitForExistence(timeout: 10) { tapIn(tab) }
     wait(3); shot("start"); dump(app, "start")
@@ -138,6 +138,7 @@ final class KB: XCTestCase {
 
   func openChat() {
     app.launch(); wait(6)
+    for l in ["Use chat", "Skip notifications for now"] { let b = app.buttons[l].firstMatch; if b.waitForExistence(timeout: 4) { tapIn(b); wait(3) } }
     let pc = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Open '")).firstMatch
     if pc.waitForExistence(timeout: 20) { tapIn(pc) }
     let row = app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'chat-demo'")).firstMatch
@@ -165,7 +166,7 @@ final class KB: XCTestCase {
   func testPhone() {
     continueAfterFailure = true; tag = "phone-"
     app.launch(); wait(6)
-    let skip = app.buttons["Skip notifications for now"].firstMatch; if skip.exists { tapIn(skip); wait(3) }
+    for l in ["Use chat", "Skip notifications for now"] { let b = app.buttons[l].firstMatch; if b.waitForExistence(timeout: 4) { tapIn(b); wait(3) } }
     let tab = app.buttons["Sessions"].firstMatch
     if tab.waitForExistence(timeout: 10) { tapIn(tab) }
     wait(3)
