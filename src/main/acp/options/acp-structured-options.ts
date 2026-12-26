@@ -99,7 +99,7 @@ export class AcpStructuredOptions {
     this.configOptions = response.configOptions ?? []
     this.models = response.models ?? null
     this.resolvesConfig = origin === 'new'
-    this.needsModelPin = this.resolvesConfig && this.dialect.pinInitialModel === true
+    this.needsModelPin = this.dialect.pinInitialModel === true
     this.appliedInput.clear()
     this.unobservedCurrent.clear()
     this.selectorProof = null
@@ -126,13 +126,16 @@ export class AcpStructuredOptions {
     }
   }
 
+  private needsModelWrite = (): boolean =>
+    this.needsModelPin || this.dialect.requiresModelWrite === true
+
   matchesNativeRestoredOption(key: 'model' | 'effort', value: string): boolean {
     if (
       !value ||
       this.resolvesConfig ||
       this.picked.has(key) ||
       this.unobservedCurrent.has(key) ||
-      (key === 'model' && this.dialect.requiresModelWrite)
+      (key === 'model' && this.needsModelWrite())
     ) {
       return false
     }
@@ -152,10 +155,9 @@ export class AcpStructuredOptions {
   }
 
   adoptSatisfiedWrite(key: string, value: string, write: menu.AcpOptionWrite): boolean {
-    const needsModelWrite = this.needsModelPin || this.dialect.requiresModelWrite
     if (
       key === 'interactionMode' ||
-      (key === 'model' && needsModelWrite && this.appliedInput.get(key) !== value) ||
+      (key === 'model' && this.needsModelWrite() && this.appliedInput.get(key) !== value) ||
       write.method !== 'config' ||
       this.writing > 0 ||
       this.unsettled.size > 0 ||
@@ -289,6 +291,9 @@ export class AcpStructuredOptions {
 
   /** Whether the agent runs Plan as a value of its permission option. */
   inSharedPlan = (): boolean => this.sharedPlan.active()
+
+  groupedSelection = (model: string, effort?: string) =>
+    menu.acpGroupedSelection(this.dialect, this.configOptions, this.models, model, effort)
 
   /** Unrunnable Plan is refused, unrunnable Build skipped; only Orca's confirmed write proves the mode. */
   needsInteractionMode = (value: string): boolean =>

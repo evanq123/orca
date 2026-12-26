@@ -1,4 +1,5 @@
 import { disconnectBilling } from '../billing/codex-billing'
+import { bindCodexUser, codexLoginFields, savedCodexUser } from '../credentials/saved-codex-user'
 import { isDeepStrictEqual } from 'node:util'
 import type {
   CodexManagedAccount,
@@ -13,21 +14,17 @@ import type { CodexRuntimeHomeService } from '../runtime-home-service'
 import type { CodexConfigMirror } from '../managed-homes/codex-config-mirror'
 import type { CodexAuthIdentity as ResolvedCodexIdentity } from '../credentials/codex-auth-identity'
 import { codexAuthIdentityContradictsAccount } from '../credentials/codex-auth-identity'
-import { hasStoredCodexSubscription } from '../credentials/managed-codex-auth-readiness'
+import {
+  hasStoredCodexSubscription,
+  matchesNamedCodexIdentity
+} from '../credentials/managed-codex-auth-readiness'
 import type { CodexAccountServiceLifecycle } from './codex-account-service-types'
 import { toCodexManagedAccountSummary } from './codex-account-service-types'
 import {
   normalizeManagedAccountDisplayName,
   withManagedAccountDisplayName
 } from '../../../shared/agent-accounts/managed-account-display-names'
-import {
-  getCodexSelectionTargetForAccount,
-  getSelectedCodexAccountIdForTarget,
-  normalizeCodexRuntimeSelection,
-  pruneInvalidCodexRuntimeSelection,
-  removeCodexAccountIdFromSelection,
-  setSelectedCodexAccountIdForTarget
-} from './runtime-selection'
+import * as targets from './runtime-selection'
 import {
   normalizeCodexAccountSelectionTarget,
   type CodexAccountSelectionTarget
@@ -68,8 +65,8 @@ export class CodexAccountSelection {
           toCodexManagedAccountSummary(account, settings.managedAccountDisplayNames)
         )
         .sort((a, b) => b.updatedAt - a.updatedAt),
-      activeAccountId: normalizeCodexRuntimeSelection(settings).host,
-      activeAccountIdsByRuntime: normalizeCodexRuntimeSelection(settings),
+      activeAccountId: targets.normalizeCodexRuntimeSelection(settings).host,
+      activeAccountIdsByRuntime: targets.normalizeCodexRuntimeSelection(settings),
       systemDefault: await this.dependencies.resolveSystemDefault()
     }
   }
@@ -91,8 +88,8 @@ export class CodexAccountSelection {
       await disconnectBilling(accountId)
     }
     const nextAccounts = settings.codexManagedAccounts.filter((entry) => entry.id !== accountId)
-    const previousSelection = normalizeCodexRuntimeSelection(settings)
-    const nextSelection = removeCodexAccountIdFromSelection(previousSelection, accountId)
+    const previousSelection = targets.normalizeCodexRuntimeSelection(settings)
+    const nextSelection = targets.removeCodexAccountIdFromSelection(previousSelection, accountId)
     const nextActiveId =
       settings.activeCodexManagedAccountId === accountId ? null : nextSelection.host
     const names = withManagedAccountDisplayName(
@@ -113,7 +110,7 @@ export class CodexAccountSelection {
     // Why: refresh blanks active usage bars, so run it only if a lane's selection changed (#24942).
     const selectionChanged = !isDeepStrictEqual(
       previousSelection,
-      normalizeCodexRuntimeSelection(this.dependencies.store.getSettings())
+      targets.normalizeCodexRuntimeSelection(this.dependencies.store.getSettings())
     )
     if (account.managedHomeRuntime === 'host' && nextSelection.host === null) {
       this.dependencies.lifecycle.onHostSystemDefaultSelected?.()
@@ -129,9 +126,9 @@ export class CodexAccountSelection {
       console.warn('[codex-accounts] Removed account, but credit ledger cleanup failed:', error)
     }
     if (selectionChanged) {
-      const accountTarget = getCodexSelectionTargetForAccount(account)
+      const accountTarget = targets.getCodexSelectionTargetForAccount(account)
       this.startQuotaRefresh(
-        getSelectedCodexAccountIdForTarget(settings, accountTarget) === accountId
+        targets.getSelectedCodexAccountIdForTarget(settings, accountTarget) === accountId
           ? accountId
           : undefined,
         accountTarget
@@ -166,7 +163,7 @@ export class CodexAccountSelection {
     let effectiveTarget = target
     if (accountId !== null) {
       const account = this.requireAccount(accountId)
-      const accountTarget = getCodexSelectionTargetForAccount(account)
+      const accountTarget = targets.getCodexSelectionTargetForAccount(account)
       const requestedTarget = normalizeCodexAccountSelectionTarget(target ?? accountTarget)
       const normalizedAccountTarget = normalizeCodexAccountSelectionTarget(accountTarget)
       if (
@@ -197,9 +194,12 @@ export class CodexAccountSelection {
 
     beforeCommit?.()
     const previousSettings = this.dependencies.store.getSettings()
-    const outgoingAccountId = getSelectedCodexAccountIdForTarget(previousSettings, effectiveTarget)
-    const nextSelection = setSelectedCodexAccountIdForTarget(
-      normalizeCodexRuntimeSelection(previousSettings),
+    const outgoingAccountId = targets.getSelectedCodexAccountIdForTarget(
+      previousSettings,
+      effectiveTarget
+    )
+    const nextSelection = targets.setSelectedCodexAccountIdForTarget(
+      targets.normalizeCodexRuntimeSelection(previousSettings),
       accountId,
       effectiveTarget
     )
@@ -238,7 +238,8 @@ export class CodexAccountSelection {
   // A `codex login` run inside a managed home swaps its account; label the row with what actually runs (#22284).
   private adoptManagedHomeIdentities(): void {
     const settings = this.dependencies.store.getSettings()
-    let changed = false
+    let learnedUserId = false
+    let labelChanged = false
     const accounts = settings.codexManagedAccounts.map((account) => {
       // WSL homes are read over UNC, which can block when the distro is stopped.
       if (account.managedHomeRuntime === 'wsl' || parseWslUncPath(account.managedHomePath)) {
@@ -249,6 +250,18 @@ export class CodexAccountSelection {
         identity = this.dependencies.readIdentityFromHostHome(account.managedHomePath, account.id)
       } catch {
         return account
+      }
+      if (
+        !savedCodexUser(account) &&
+        account.signedOutAt === undefined &&
+        identity.chatgptUserId &&
+        matchesNamedCodexIdentity(identity, account)
+      ) {
+        const chatgptUser = bindCodexUser(account, identity.chatgptUserId)
+        if (chatgptUser) {
+          learnedUserId = true
+          return { ...account, chatgptUser }
+        }
       }
       if (!identity.email || !codexAuthIdentityContradictsAccount(identity, account)) {
         return account
@@ -261,26 +274,26 @@ export class CodexAccountSelection {
           console.warn('[codex-accounts] Could not clear billing access.')
         )
       }
-      changed = true
+      labelChanged = true
       return {
         ...account,
         authKind: undefined,
-        email: identity.email,
-        providerAccountId: identity.providerAccountId,
-        workspaceLabel: identity.workspaceLabel,
-        workspaceAccountId: identity.workspaceAccountId,
+        ...codexLoginFields(identity, account.lastAuthenticatedAt),
         updatedAt: Date.now()
       }
     })
-    if (changed) {
-      this.saveSettings({ codexManagedAccounts: accounts })
+    if (labelChanged || learnedUserId) {
+      this.dependencies.store.updateSettings(
+        { codexManagedAccounts: accounts },
+        { notifyListeners: labelChanged }
+      )
     }
   }
 
   private normalizeActiveSelection(): void {
     const settings = this.dependencies.store.getSettings()
-    const selection = normalizeCodexRuntimeSelection(settings)
-    const nextSelection = pruneInvalidCodexRuntimeSelection(
+    const selection = targets.normalizeCodexRuntimeSelection(settings)
+    const nextSelection = targets.pruneInvalidCodexRuntimeSelection(
       selection,
       settings.codexManagedAccounts
     )

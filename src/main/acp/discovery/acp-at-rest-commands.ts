@@ -6,11 +6,8 @@ import {
   type AtRestCommandScan
 } from '../../native-chat/agent-session-wire/options/at-rest-command-catalog'
 import { resolveNativeChatVisualsSkillLocation } from '../../native-chat/conversation-files/native-chat-visuals-skill-location'
-import type { StructuredAgentSessionLogger } from '../../native-chat/agent-session-wire/host/structured-agent-session-logger'
-import type { AgentCliVersionReader } from '../../agent-launch/preflight/agent-cli-version-probe'
-import type { ProviderProcessLaunch } from '../../provider-process/provider-process-launch'
 import { ORCA_AGENT_SESSION_SPAWN_TOKEN_ENV } from '../../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
-import { ORCA_AGENT_SESSION_CALLER_ENV_KEYS } from '../../ipc/pty/host-env/spawn-env-keys'
+import { ORCA_AGENT_SESSION_CALLER_ENV_KEYS } from '../../pty/host-env/spawn-env-keys'
 import { STRUCTURED_CHILD_ENV_TO_DELETE } from '../../runtime/agent-session/environment/structured-session-child-env'
 import {
   LEGACY_NATIVE_CHAT_VISUALS_DIR_ENV,
@@ -18,10 +15,7 @@ import {
 } from '../../native-chat/conversation-files/native-chat-visuals-delivery'
 import { acpListingDependsOnRelease, acpModelListingForRelease } from './acp-model-discovery-policy'
 import type { AcpLaunchSpec } from '../launch/acp-launch-contract'
-import {
-  createAcpAgentConnection,
-  type AcpAgentConnectionOptions
-} from '../process/acp-agent-connection'
+import { createAcpAgentConnection } from '../process/acp-agent-connection'
 import { acpConnectionProtocolOptions } from '../launch/acp-client-info'
 import { acpRunFolder } from '../launch/acp-private-temp'
 import { enterAcpListingAccount } from './acp-listing-account'
@@ -29,7 +23,7 @@ import { acpListingSessionDiscard } from './acp-listing-session-discard'
 import { supportsAcpStructuredLocation } from '../session/acp-structured-location-support'
 import { checkAcpLaunchVersion } from '../launch/acp-launch-version'
 import { acpChatHomeNow } from '../launch/acp-launch-home-before-first-turn'
-import { acpProcessCwd, type AcpLaunchInvocationDeps } from '../launch/acp-launch-invocation'
+import { acpProcessCwd } from '../launch/acp-launch-invocation'
 import { resolveAcpLaunchInvocation } from '../launch/acp-structured-launch-resolution'
 import {
   awaitAcpDiscovery,
@@ -38,17 +32,8 @@ import {
   type AcpDiscoveryConnection
 } from './acp-session-discovery'
 
-export type AcpAtRestCommandDeps = AcpLaunchInvocationDeps & {
-  resolveWorkspacePath: (workspaceId: string) => Promise<string>
-  probeVersion?: AgentCliVersionReader
-  connect?: (
-    launch: ProviderProcessLaunch,
-    options: AcpAgentConnectionOptions
-  ) => AcpDiscoveryConnection
-  resolveVisualsSkill?: typeof resolveNativeChatVisualsSkillLocation
-  logger?: StructuredAgentSessionLogger
-  isWindowsProcessStartTimeAvailable?: () => boolean
-}
+import type { AcpAtRestCommandDeps } from './acp-at-rest-command-deps'
+export type { AcpAtRestCommandDeps }
 
 export class AcpAtRestCommandCatalog extends AtRestCommandCatalog {
   private readonly drain: () => Promise<void>
@@ -251,13 +236,14 @@ export class AcpAtRestCommandCatalog extends AtRestCommandCatalog {
               })
             )
             discovery.answer.then(answer, fail)
-            const evidence = await discovery.completion
-            const close = evidence.result
-            if (evidence.error || close?.root !== 'exited' || close.tree !== 'exited') {
+            const outcome = await discovery.completion
+            const close = outcome.result
+            const unproven = close?.tree ? close.tree !== 'exited' : close?.killDelivered === true
+            if ('error' in outcome || close?.root !== 'exited' || unproven) {
               deps.logger?.warn('ACP command discovery close evidence', {
                 scope: 'acp-command-discovery',
                 result: close,
-                error: evidence.error
+                error: outcome.error
               })
             }
             // Managed root completion ends this disposable owner; tree findings stay diagnostic.

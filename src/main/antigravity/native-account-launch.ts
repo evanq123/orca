@@ -1,6 +1,7 @@
 import { UNNAMED_LOGIN } from './agy-login-key'
 import { recognizeAgentProcessFromCommandLine } from '../../shared/agent-status/process/agent-process-recognition'
 import type { AntigravityTerminalAccountNotice } from '../../shared/agent-session/lifecycle/agent-session-resume'
+import { errorMessage } from '../../shared/errors/error-message'
 import { envSelectsAgyAdcAuth, envValue } from './antigravity-chat-credential'
 import { AntigravityLaunchRestoreError } from './native-account-login-view'
 import { AGY_HOST_SELECTION, type AgyPreparedLogin } from './agy-account-selection'
@@ -121,7 +122,7 @@ export function agyLoginAfterFailure(
   if (error instanceof AgyForeignCredentialAuthority) {
     return { foreign: true }
   }
-  const reason = error instanceof Error ? error.message : String(error)
+  const reason = errorMessage(error)
   return agyPreparedLogin(selected, agyLoginHolderAfter(error), reason)
 }
 

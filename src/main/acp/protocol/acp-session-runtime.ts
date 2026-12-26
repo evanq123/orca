@@ -1,22 +1,13 @@
 import { acpInitializeRequest, type AcpSessionRuntimeOptions } from './acp-session-runtime-options'
 import type { Readable, Writable } from 'node:stream'
 import { z } from 'zod'
-import { AcpRpcError } from '../transport/acp-errors'
-import { AcpPromptRequest } from './acp-prompt-request'
-import {
-  callAcpSession,
-  dispatchAcpSessionNotification,
-  handleAcpSessionRequest,
-  type AcpSessionCallOptions
-} from './acp-session-call'
-export type { AcpSessionCallOptions }
+import { AcpAgentError, AcpRpcError } from '../transport/acp-errors'
+import { AcpPromptRequest, type AcpPromptRequestObserver } from './acp-prompt-request'
+import * as calls from './acp-session-call'
+export type { AcpSessionCallOptions } from './acp-session-call'
 import { AcpJsonRpcPeer, type AcpRequestContext } from '../transport/acp-json-rpc-peer'
 import type { AcpSessionEvent } from './acp-session-events'
-import {
-  setupAcpSession,
-  type AcpSessionStarted,
-  type AcpSessionStartOptions
-} from './acp-session-setup'
+import * as setup from './acp-session-setup'
 
 import * as Acp from '../generated/acp-protocol.generated'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
@@ -33,8 +24,8 @@ export class AcpSessionRuntime {
   protected readonly peer: AcpJsonRpcPeer
   private readonly listeners = new Set<(event: AcpSessionEvent) => void>()
   private initialized?: Promise<Acp.InitializeResponse>
-  private starting?: Promise<AcpSessionStarted>
-  private started?: AcpSessionStarted
+  private starting?: Promise<setup.AcpSessionStarted>
+  private started?: setup.AcpSessionStarted
   private readonly prompts: AcpPromptRequest
   private reportedUpdateAnomaly = false
 
@@ -44,6 +35,7 @@ export class AcpSessionRuntime {
     protected readonly options: AcpSessionRuntimeOptions = {}
   ) {
     this.prompts = new AcpPromptRequest(options.promptBusy, options.concurrentPrompts === true)
+    this.subscribe((event) => this.prompts.observe(event, this.started?.sessionId))
     this.peer = new AcpJsonRpcPeer(
       input,
       output,
@@ -68,9 +60,7 @@ export class AcpSessionRuntime {
 
   subscribe(listener: (event: AcpSessionEvent) => void): () => void {
     this.listeners.add(listener)
-    return () => {
-      this.listeners.delete(listener)
-    }
+    return () => this.listeners.delete(listener)
   }
 
   initialize(): Promise<Acp.InitializeResponse> {
@@ -99,7 +89,8 @@ export class AcpSessionRuntime {
 
   async authenticate(methodId: string): Promise<Acp.AuthenticateResponse> {
     await this.initialize()
-    return this.call('authenticate', { methodId }, Acp.AuthenticateResponseSchema, undefined, 15_000)
+    const schema = Acp.AuthenticateResponseSchema
+    return this.call('authenticate', { methodId }, schema, undefined, 15_000)
   }
 
   /** Reject core session methods for session-free discovery. */
@@ -134,15 +125,15 @@ export class AcpSessionRuntime {
   }
 
   start(
-    options: AcpSessionStartOptions,
-    received?: (started: AcpSessionStarted) => void
-  ): Promise<AcpSessionStarted> {
+    options: setup.AcpSessionStartOptions,
+    received?: (started: setup.AcpSessionStarted) => void
+  ): Promise<setup.AcpSessionStarted> {
     if (this.started) {
       return Promise.resolve(this.started)
     }
     this.starting ??= this.initialize()
       .then((initialized) =>
-        setupAcpSession(
+        setup.setupAcpSession(
           initialized,
           options,
           (method, params, schema, accepted, timeoutMs) =>
@@ -164,28 +155,31 @@ export class AcpSessionRuntime {
     prompt: Acp.PromptRequest['prompt'],
     meta?: Meta,
     received?: (response: Acp.PromptResponse) => void,
-    rejected?: (error: unknown) => void
+    rejected?: (error: unknown) => void,
+    busyObserver?: AcpPromptRequestObserver
   ): Promise<Acp.PromptResponse> {
     const params: Acp.PromptRequest = { sessionId: this.sessionId(), prompt, ...withMeta(meta) }
-    return this.prompts.run((release) =>
-      this.call(
-        'session/prompt',
-        params,
-        Acp.PromptResponseSchema,
-        (response) => {
-          release()
-          received?.(response)
-        },
-        null,
-        {
-          rejected: (error) => {
-            if (!this.prompts.willRetry(error)) {
-              release()
-              rejected?.(error)
+    return this.prompts.run(
+      (release) =>
+        this.call(
+          'session/prompt',
+          params,
+          Acp.PromptResponseSchema,
+          (response) => {
+            release()
+            received?.(response)
+          },
+          null,
+          {
+            rejected: (error) => {
+              if (!this.prompts.willRetry(error)) {
+                release()
+                rejected?.(error)
+              }
             }
           }
-        }
-      )
+        ),
+      busyObserver
     )
   }
 
@@ -203,6 +197,16 @@ export class AcpSessionRuntime {
   steerSession(contentBlocks: Acp.PromptRequest['prompt'], clientUserMessageId: string) {
     const params = { sessionId: this.sessionId(), contentBlocks, clientUserMessageId }
     return this.call('session/steer', params, z.unknown(), undefined, 30_000)
+  }
+
+  /** Empty params add no input: a CodeBuddy that has the method refuses them as invalid. */
+  async probeSteerSession(): Promise<boolean> {
+    try {
+      await this.call('session/steer', {}, z.unknown(), undefined, 2_000)
+      return false
+    } catch (error) {
+      return error instanceof AcpAgentError && error.code === -32602
+    }
   }
 
   /** Stop and steering share this notification; the adapter owns their completion policy. */
@@ -295,18 +299,23 @@ export class AcpSessionRuntime {
     schema: z.ZodType<T>,
     received?: (response: T) => void,
     timeoutMs: number | null = null,
-    options?: AcpSessionCallOptions
+    options?: calls.AcpSessionCallOptions
   ): Promise<T> {
     const auth = this.options.onAuthAnswered
-    const callOptions = this.options.nonAuthServerError
+    const opts = this.options.nonAuthServerError
       ? { ...options, nonAuthServerError: this.options.nonAuthServerError }
       : options
-    return callAcpSession(this.peer, method, params, schema, auth, received, timeoutMs, callOptions)
+    return calls.callAcpSession(this.peer, method, params, schema, auth, received, timeoutMs, opts)
   }
 
   private handleRequest = (method: string, params: unknown, context: AcpRequestContext): unknown =>
-    handleAcpSessionRequest(method, params, context, this.started?.sessionId, this.options, (m) =>
-      this.diagnose(m)
+    calls.handleAcpSessionRequest(
+      method,
+      params,
+      context,
+      this.started?.sessionId,
+      this.options,
+      (m) => this.diagnose(m)
     )
 
   private diagnose(message: string): void {
@@ -318,7 +327,7 @@ export class AcpSessionRuntime {
   }
 
   protected handleNotification(method: string, params: unknown): void {
-    dispatchAcpSessionNotification(
+    calls.dispatchAcpSessionNotification(
       method,
       params,
       this.listeners,
