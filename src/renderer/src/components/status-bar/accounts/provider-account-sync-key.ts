@@ -60,11 +60,17 @@ export function getClaudeAccountSyncKey(settings: GlobalSettings | null | undefi
 }
 
 export function getCodexAccountSyncKey(settings: GlobalSettings | null | undefined): string {
+  return settings
+    ? `${settings.activeRuntimeEnvironmentId?.trim() || 'local'}:${getCodexAccountRosterSyncKey(settings)}`
+    : 'no-settings'
+}
+
+export function getCodexAccountRosterSyncKey(settings: GlobalSettings | null | undefined): string {
   return memoizeSyncKey(
     codexKeyBySettings,
     settings,
     (resolved) =>
-      `${resolved.activeRuntimeEnvironmentId?.trim() || 'local'}:${resolved.activeCodexManagedAccountId ?? 'system'}:${JSON.stringify(resolved.activeCodexManagedAccountIdsByRuntime ?? null)}:${resolved.codexManagedAccounts.map((account) => `${account.id}:${account.updatedAt}`).join('|')}:${JSON.stringify(resolved.managedAccountDisplayNames?.codex ?? null)}`
+      `${resolved.activeCodexManagedAccountId ?? 'system'}:${JSON.stringify(resolved.activeCodexManagedAccountIdsByRuntime ?? null)}:${resolved.codexManagedAccounts.map((account) => `${account.id}:${account.updatedAt}`).join('|')}:${JSON.stringify(resolved.managedAccountDisplayNames?.codex ?? null)}`
   )
 }
 

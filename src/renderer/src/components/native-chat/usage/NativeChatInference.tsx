@@ -1,3 +1,4 @@
+import { translate } from '@/i18n/i18n'
 import type { TurnInference } from '../../../../../shared/agent-session/journal/agent-journal-turn-lifecycle'
 import type { AgentJournalRenderItem } from '../../../../../shared/agent-session/journal/agent-session-journal-types'
 import { readAgentJournalTurn } from '../../../../../shared/agent-session/lifecycle/records/agent-session-turn-record'
@@ -45,28 +46,42 @@ export function NativeChatInference({
           ? `flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-2xs text-chat-foreground-faint tabular-nums${className ? ` ${className}` : ''}`
           : `flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-2 pt-1 text-xs text-chat-foreground-faint tabular-nums${className ? ` ${className}` : ''}`
       }
-      aria-label="Last turn token usage"
+      aria-label={translate('fork.NativeChatInference.57f0b2dd3a', 'Last turn token usage')}
     >
-      {!inline && <span>Last turn</span>}
+      {!inline && <span>{translate('fork.NativeChatInference.6e9abd8d22', 'Last turn')}</span>}
       <span
         className={itemClass}
-        title={`Last turn input: ${input.toLocaleString()} tokens (including cached)`}
+        title={translate(
+          'fork.NativeChatInference.64bd362ac0',
+          'Last turn input: {{value0}} tokens (including cached)',
+          { value0: input.toLocaleString() }
+        )}
       >
-        In {inputLabel}
+        {translate('fork.NativeChatInference.8bc1d53cc5', 'In')} {inputLabel}
       </span>
-      <span className={itemClass} title={`Last turn output: ${output.toLocaleString()} tokens`}>
-        Out {outputLabel}
+      <span
+        className={itemClass}
+        title={translate(
+          'fork.NativeChatInference.43b96ab5b7',
+          'Last turn output: {{value0}} tokens',
+          { value0: output.toLocaleString() }
+        )}
+      >
+        {translate('fork.NativeChatInference.9a3c546043', 'Out')} {outputLabel}
       </span>
       {prefill !== undefined && (
         <span
           className={itemClass}
           title={
             estimated
-              ? 'Uncached input divided by time to first streamed text, including queue and network time'
-              : 'Reported prompt processing speed'
+              ? translate(
+                  'fork.NativeChatInference.b975f9e611',
+                  'Uncached input divided by time to first streamed text, including queue and network time'
+                )
+              : translate('fork.NativeChatInference.dca726db96', 'Reported prompt processing speed')
           }
         >
-          Prefill {prefix}
+          {translate('fork.NativeChatInference.d602d6e653', 'Prefill')} {prefix}
           {formatRate(prefill)} {unit}
         </span>
       )}
@@ -75,11 +90,14 @@ export function NativeChatInference({
           className={itemClass}
           title={
             estimated
-              ? 'Estimated from the first to last streamed text, including buffering'
-              : 'Reported generation speed'
+              ? translate(
+                  'fork.NativeChatInference.a5fee81c7a',
+                  'Estimated from the first to last streamed text, including buffering'
+                )
+              : translate('fork.NativeChatInference.c39cc53756', 'Reported generation speed')
           }
         >
-          Decode {prefix}
+          {translate('fork.NativeChatInference.1ae3fcff1a', 'Decode')} {prefix}
           {formatRate(decode)} {unit}
         </span>
       )}

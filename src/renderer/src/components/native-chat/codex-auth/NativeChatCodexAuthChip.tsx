@@ -10,7 +10,7 @@ import {
   type AccountOwner
 } from '@/runtime/provider-accounts/ownership/wsl-host-account-owner'
 import { useProviderAccountList } from '../../status-bar/accounts/use-provider-account-list'
-import { getCodexAccountSyncKey } from '../../status-bar/accounts/provider-account-sync-key'
+import { getCodexAccountRosterSyncKey } from '../../status-bar/accounts/provider-account-sync-key'
 import { buildCodexStatusSwitchGroups } from '../../status-bar/accounts/status-bar-codex-accounts'
 import {
   getCodexStatusRuntimeKey,
@@ -38,7 +38,7 @@ export function NativeChatCodexAuthChip({
   )
   const { target: runtimeTarget } = accountOwnerFor(host, distro)
   const target: CodexStatusRuntimeTarget = { runtime: distro ? 'wsl' : 'host', wslDistro: distro }
-  const syncKey = useAppStoreKey('settings', getCodexAccountSyncKey)
+  const syncKey = useAppStoreKey('settings', getCodexAccountRosterSyncKey)
   const { accounts, accountsLoaded, setAccounts, loadAccounts } = useProviderAccountList(
     'codex',
     runtimeTarget,
@@ -75,9 +75,8 @@ export function NativeChatCodexAuthChip({
           'Could not switch Codex accounts. Check your sign-in in AI Accounts.'
         )
       )
-    } finally {
-      setSwitching(false)
     }
+    setSwitching(false)
   }
 
   return (

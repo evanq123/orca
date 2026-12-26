@@ -58,7 +58,6 @@
 1 src/main/ai-vault/session-titles/session-title-resolver.ts
 4 src/main/amp/hook-service.ts
 6 src/main/antigravity/hook-service.ts
-1 src/main/antigravity/native-account-host.ts
 3 src/main/antigravity/native-credential-backend.ts
 1 src/main/antigravity/native-file-credentials.ts
 1 src/main/antigravity/native-wsl-credentials.ts
@@ -1233,7 +1232,7 @@
 11 src/main/startup/main-process-ready-backend.ts # one-shot startup foundation + linux realtime scheduling guard + desktop-core-owner ready/quit/unavailable lifecycle hooks for backend-owned desktop mode
 13 src/main/startup/main-process-ready-foundation.ts
 2 src/main/startup/main-process-ready-runtime.ts
-2 src/main/startup/main-process-ready.ts # one-shot startup dispatch to initializeBackendOwnedMainProcessReady, initializeMainProcessI18nAndMenu, and Windows signing-bridge one-hop startup (#66318)
+1 src/main/startup/main-process-ready.ts # one-shot startup dispatch to initializeBackendOwnedMainProcessReady and initializeMainProcessI18nAndMenu
 1 src/main/startup/main-window/main-process-i18n-menu.ts
 15 src/main/startup/main-window/main-window-controller.ts
 3 src/main/startup/main-window/main-window-core-services.ts

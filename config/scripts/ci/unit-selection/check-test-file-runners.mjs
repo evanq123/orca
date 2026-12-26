@@ -108,7 +108,7 @@ export const TEST_RUNNERS = [
     include: DEDICATED_UNIT_FILES,
     // Those jobs run config/vitest.config.ts, so a file there still needs a UNIT_INCLUDE name.
     within: UNIT_INCLUDE,
-    sources: ['.github/workflows/pr.yml', '.github/workflows/unit-tests.yml'],
+    sources: ['.github/upstream-workflows/pr.yml', '.github/upstream-workflows/unit-tests.yml'],
     mirrors: DEDICATED_UNIT_FILES.map((glob) => glob.replace(/\*\*$/, ''))
   },
   ...NON_UNIT_TEST_RUNNERS

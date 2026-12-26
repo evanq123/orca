@@ -9,10 +9,10 @@ export const getStatsPaneSearchEntries = createLocalizedCatalog(() => [
       'Orca stats plus Claude, Codex, OpenCode, Muse token analytics and Grok subscription usage.'
     ),
     keywords: [
-      'Gemini API budget',
-      'Google Cloud',
-      'Pub/Sub',
-      'project spending',
+      translate('fork.stats.search.501a2085c3', 'Gemini API budget'),
+      translate('fork.stats.search.69bd2211a0', 'Google Cloud'),
+      translate('fork.stats.search.6859e7b331', 'Pub/Sub'),
+      translate('fork.stats.search.84eec2497a', 'project spending'),
       translate('auto.components.stats.stats.search.372debfac0', 'stats'),
       translate('auto.components.stats.stats.search.0e2a0b6431', 'usage'),
       translate('auto.components.stats.stats.search.0bba8ca244', 'statistics'),

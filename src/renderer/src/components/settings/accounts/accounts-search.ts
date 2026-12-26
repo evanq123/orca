@@ -67,10 +67,10 @@ export const getAccountsCodexSearchEntries = createLocalizedCatalog(() => [
       'Switch Codex accounts and check live rate limits.'
     ),
     keywords: [
-      'OpenAI',
-      'API key',
-      'monthly budget',
-      'OpenAI billing',
+      translate('fork.accounts.search.8b7d1a3187', 'OpenAI'),
+      translate('fork.accounts.search.16f0ee47f9', 'API key'),
+      translate('fork.accounts.search.a10442b669', 'monthly budget'),
+      translate('fork.accounts.search.9b009d7d02', 'OpenAI billing'),
       ...searchKeywords([
         ['auto.components.settings.accounts.search.70d1b8def5', 'codex'],
         ['auto.components.settings.accounts.search.06662af91e', 'account'],

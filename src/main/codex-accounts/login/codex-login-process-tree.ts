@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { spawnProcess } from '@orca/process-host'
 import { assertWslDistroAllowed } from '@orca/process-host/wsl-distro-allowlist'
 import type { CodexLoginChild, CodexLoginSpawnRequest } from './codex-login-session'
 import type { WindowsHostInteractiveLoginSpawn } from '../../providers/shell-launch/windows/windows-interactive-login-spawn'
@@ -7,7 +7,7 @@ import { terminateWindowsProcessTree } from '../../pty/process-retirement/window
 export function spawnLogin({ command, args, env, stdio }: CodexLoginSpawnRequest) {
   assertWslDistroAllowed(command, args)
   // Hide the outer wrapper. The dedicated login console remains visible.
-  return spawn(command, args, { stdio, env, windowsHide: true })
+  return spawnProcess({ program: command, args, stdio, env })
 }
 
 export async function killLoginProcessTree(

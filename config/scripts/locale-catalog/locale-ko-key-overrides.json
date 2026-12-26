@@ -4304,9 +4304,6 @@
   "auto.components.settings.AccountsPane.codexConfigSyncUnreadableSource": {
     "ko": "{{value0}} 파일을 읽을 수 없어 Codex가 마지막으로 동기화된 설정을 계속 사용하고 있습니다. 해당 파일의 권한을 확인하세요."
   },
-  "auto.components.settings.AccountsPane.codexLoginLinkOpen": {
-    "ko": "열기"
-  },
   "auto.components.settings.AccountsPane.a7b1e3c5d2": {
     "ko": "저장된 키 삭제"
   },

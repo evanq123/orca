@@ -202,8 +202,12 @@ export class ClaudeHookService {
     const plan = this.managedHookPlan(options)
     const exePath = this.usesWindowsEntry ? installWindowsClaudeHookExecutable(scriptPath) : null
     const execForm = claudeAcceptsExecFormHooks(options.claudeVersion)
+    const baseConfig =
+      this.options.agent === 'openclaude'
+        ? removeManagedHooks(config, getManagedScriptFileName(CLAUDE_HOOK_SETTINGS)).config
+        : config
     let nextConfig = applyManagedHooks(
-      config,
+      baseConfig,
       (eventName) =>
         getManagedEventHook(eventName, scriptPath, this.options.settings, exePath, { execForm }),
       getManagedScriptFileName(this.options.settings),

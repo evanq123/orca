@@ -1,3 +1,4 @@
+import { translate } from '@/i18n/i18n'
 import { KeyRound, Loader2, Wallet } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../../ui/tooltip'
 import { useId, useState } from 'react'
@@ -71,7 +72,7 @@ export function CodexApiKeyForm({
         <Label htmlFor={id}>
           {account
             ? t('accounts.codex.replaceKey', 'New project API key')
-            : t('accounts.codex.key', 'OpenAI project API key')}
+            : t('accounts.codex.projectApiKey', 'OpenAI project API key')}
         </Label>
         <Input
           id={id}
@@ -82,7 +83,7 @@ export function CodexApiKeyForm({
           value={key}
           disabled={busy}
           {...field.props}
-          placeholder="sk-proj-…"
+          placeholder={translate('fork.CodexApiKeyForm.2cad786279', 'sk-proj-…')}
           onChange={(event) => setKey(event.target.value)}
         />
         {field.hint}

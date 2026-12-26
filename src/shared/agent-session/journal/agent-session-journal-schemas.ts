@@ -1,3 +1,4 @@
+import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { TurnInferenceSchema } from './turn-inference-schema'
 // Validate replayed JSON deeply before unguarded reducers/renderers read it; malformed rows fail load without deletion.
 // Extend with keys, open-union tags or a new row v; never tighten existing types/bounds/closed sets.
@@ -99,14 +100,16 @@ const Block = openDiscriminatedUnion(
   ])
 )
 
-const PromptOption = z.object({
-  id: z.string(),
-  label: z.string(),
-  description: z.string().optional(),
-  preview: z.string().optional(),
-  intent: z.enum(AGENT_JOURNAL_PROMPT_INTENTS).optional(),
-  sessionOnly: z.literal(true).optional()
-})
+const PromptOption = lazyZodSchema(() =>
+  z.object({
+    id: z.string(),
+    label: z.string(),
+    description: z.string().optional(),
+    preview: z.string().optional(),
+    intent: z.enum(AGENT_JOURNAL_PROMPT_INTENTS).optional(),
+    sessionOnly: z.literal(true).optional()
+  })
+)
 
 const Question = z.object({
   id: z.string(),

@@ -1,64 +1,73 @@
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { z } from 'zod'
 import type { BudgetConnection, BudgetReport } from '../../shared/agent-usage/gemini-budget'
 
-export const connectionSchema = z.object({
-  project: z
+export const connectionSchema = lazyZodSchema(() =>
+  z.object({
+    project: z
+      .string()
+      .trim()
+      .regex(/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/),
+    subscription: z
+      .string()
+      .trim()
+      .regex(
+        /^projects\/[a-z][a-z0-9-]{4,28}[a-z0-9]\/subscriptions\/[a-zA-Z][a-zA-Z0-9._~-]{2,254}$/
+      ),
+    billingAccount: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z0-9]{6}(-[A-Z0-9]{6}){2}$/),
+    budgetId: z
+      .string()
+      .trim()
+      .regex(/^[a-zA-Z0-9_-]{1,128}$/),
+    trackActivity: z.boolean()
+  })
+)
+const iso = lazyZodSchema(() =>
+  z
     .string()
-    .trim()
-    .regex(/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/),
-  subscription: z
-    .string()
-    .trim()
-    .regex(
-      /^projects\/[a-z][a-z0-9-]{4,28}[a-z0-9]\/subscriptions\/[a-zA-Z][a-zA-Z0-9._~-]{2,254}$/
-    ),
-  billingAccount: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .regex(/^[A-Z0-9]{6}(-[A-Z0-9]{6}){2}$/),
-  budgetId: z
-    .string()
-    .trim()
-    .regex(/^[a-zA-Z0-9_-]{1,128}$/),
-  trackActivity: z.boolean()
-})
-const iso = z
-  .string()
-  .datetime()
-  .refine((v) => Number.isFinite(Date.parse(v)))
-const payloadSchema = z.object({
-  costAmount: z.number().finite(),
-  budgetAmount: z.number().finite().positive(),
-  budgetAmountType: z.literal('SPECIFIED_AMOUNT'),
-  currencyCode: z.literal('USD'),
-  costIntervalStart: iso
-})
-export const ledgerSchema = z.object({
-  version: z.literal(1),
-  report: z
-    .object({
-      cost: z.number().finite(),
-      target: z.number().positive(),
-      currency: z.literal('USD'),
-      interval: iso,
-      published: iso,
-      received: z.number().int().positive()
-    })
-    .optional(),
-  ids: z.array(z.string().max(200)).max(128),
-  lastReceipt: z.number().int().positive().optional(),
-  repeat: z.boolean().optional(),
-  activity: z
-    .array(
-      z.object({
-        id: z.string().max(100),
-        at: z.number().int().positive(),
-        estimateUsd: z.number().finite().nonnegative().optional()
+    .datetime()
+    .refine((v) => Number.isFinite(Date.parse(v)))
+)
+const payloadSchema = lazyZodSchema(() =>
+  z.object({
+    costAmount: z.number().finite(),
+    budgetAmount: z.number().finite().positive(),
+    budgetAmountType: z.literal('SPECIFIED_AMOUNT'),
+    currencyCode: z.literal('USD'),
+    costIntervalStart: iso
+  })
+)
+export const ledgerSchema = lazyZodSchema(() =>
+  z.object({
+    version: z.literal(1),
+    report: z
+      .object({
+        cost: z.number().finite(),
+        target: z.number().positive(),
+        currency: z.literal('USD'),
+        interval: iso,
+        published: iso,
+        received: z.number().int().positive()
       })
-    )
-    .max(10000)
-})
+      .optional(),
+    ids: z.array(z.string().max(200)).max(128),
+    lastReceipt: z.number().int().positive().optional(),
+    repeat: z.boolean().optional(),
+    activity: z
+      .array(
+        z.object({
+          id: z.string().max(100),
+          at: z.number().int().positive(),
+          estimateUsd: z.number().finite().nonnegative().optional()
+        })
+      )
+      .max(10000)
+  })
+)
 export type Ledger = z.infer<typeof ledgerSchema>
 export const emptyLedger = (): Ledger => ({ version: 1, ids: [], activity: [] })
 export type Delivery = {

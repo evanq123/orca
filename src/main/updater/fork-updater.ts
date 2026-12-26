@@ -1,3 +1,4 @@
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { app } from 'electron'
 import { rememberManagedUpdate, matchesLinuxAsset } from './releases/fork-linux'
 import { z } from 'zod'
@@ -21,14 +22,16 @@ import { toDelayedUpdate } from './releases/updater-release-delay'
 import { parseForkManifest, type ForkManifest } from './releases/fork-manifest'
 import { downloadForkInstaller } from './releases/fork-download'
 
-const releaseSchema = z.object({
-  tag_name: z.string(),
-  draft: z.boolean(),
-  prerelease: z.boolean(),
-  published_at: z.string().nullable(),
-  name: z.string().nullable(),
-  assets: z.array(z.object({ name: z.string() }))
-})
+const releaseSchema = lazyZodSchema(() =>
+  z.object({
+    tag_name: z.string(),
+    draft: z.boolean(),
+    prerelease: z.boolean(),
+    published_at: z.string().nullable(),
+    name: z.string().nullable(),
+    assets: z.array(z.object({ name: z.string() }))
+  })
+)
 const api = `https://api.github.com/repos/${FORK_REPO}/releases`
 const native = process.platform === 'linux'
 
@@ -235,15 +238,21 @@ export class ForkUpdater extends UpdaterSetup {
       if (this.downloadInFlight || !this.offer) {
         return
       }
-      if (this.checkedVersion !== this.offer.version || !rememberManagedUpdate(this.offer)) {
-        this.sendStatus({
-          state: 'error',
-          userInitiated: !automatic,
-          message: 'Cannot verify the fork update or save its receipt.'
-        })
-        return
-      }
-      return super.downloadUpdate(automatic)
+      const offer = this.offer
+      this.downloadInFlight = true
+      void rememberManagedUpdate(offer).then((recorded) => {
+        this.downloadInFlight = false
+        if (this.offer !== offer || this.checkedVersion !== offer.version || !recorded) {
+          this.sendStatus({
+            state: 'error',
+            userInitiated: !automatic,
+            message: 'Cannot verify the fork update or save its receipt.'
+          })
+          return
+        }
+        super.downloadUpdate(automatic)
+      })
+      return
     }
     const offer = this.offer
     if (

@@ -1,5 +1,6 @@
 import { join } from 'node:path'
-import { writeFileAtomically } from '../../filesystem/atomic-file-publication'
+import { writeFile, rename, rm } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
 
 export function checkedApiKey(value: unknown): string {
   const key = typeof value === 'string' ? value.trim() : ''
@@ -33,13 +34,19 @@ export function storedApiKey(contents: string): string | null {
   }
 }
 
-export function writeApiKey(home: string, key: string): void {
-  writeFileAtomically(
-    join(home, 'auth.json'),
-    JSON.stringify({
-      auth_mode: 'apikey',
-      OPENAI_API_KEY: checkedApiKey(key)
-    }),
-    { mode: 0o600 }
-  )
+export async function writeApiKey(home: string, key: string): Promise<void> {
+  const tmp = join(home, `.auth-${randomUUID()}.tmp`)
+  try {
+    await writeFile(
+      tmp,
+      JSON.stringify({
+        auth_mode: 'apikey',
+        OPENAI_API_KEY: checkedApiKey(key)
+      }),
+      { mode: 0o600, flag: 'wx' }
+    )
+    await rename(tmp, join(home, 'auth.json'))
+  } finally {
+    await rm(tmp, { force: true })
+  }
 }

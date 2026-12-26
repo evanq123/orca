@@ -1,3 +1,4 @@
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { join } from 'node:path'
 import { rm } from 'node:fs/promises'
 import { z } from 'zod'
@@ -8,19 +9,21 @@ import type {
 import { localAccountRuntimeTargetKey } from '../../shared/agent-accounts/local-account-runtime'
 import { withFileTransactionLock } from '../filesystem/file-transaction-lock'
 import { directory, digest, save, readBytes } from './store'
-const schema = z.object({
-  checked: z.number().int().positive(),
-  windows: z
-    .array(
-      z.object({
-        name: z.string().min(1).max(96),
-        used: z.number().min(0).max(100),
-        reset: z.number().int().nullable()
-      })
-    )
-    .min(1)
-    .max(32)
-})
+const schema = lazyZodSchema(() =>
+  z.object({
+    checked: z.number().int().positive(),
+    windows: z
+      .array(
+        z.object({
+          name: z.string().min(1).max(96),
+          used: z.number().min(0).max(100),
+          reset: z.number().int().nullable()
+        })
+      )
+      .min(1)
+      .max(32)
+  })
+)
 const path = (target: RateLimitRuntimeTarget) =>
   join(directory(), `quota-${digest(localAccountRuntimeTargetKey(target))}.json`)
 export async function readQuota(target: RateLimitRuntimeTarget) {

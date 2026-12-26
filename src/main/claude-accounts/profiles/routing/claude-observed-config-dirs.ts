@@ -75,8 +75,12 @@ export class ClaudeObservedConfigDirs {
       return
     }
     this.observed = [configDir, ...this.observed].slice(0, MAX_OBSERVED_CONFIG_DIRS)
+    this.save(this.observed)
+  }
+
+  private save(dirs: string[]): void {
     try {
-      writeFileAtomically(this.filePath, JSON.stringify(this.observed), { mode: 0o600 })
+      writeFileAtomically(this.filePath, JSON.stringify(dirs), { mode: 0o600 })
     } catch (error) {
       console.warn('[claude-profile] Could not save observed Claude config folders:', error)
     }
@@ -93,11 +97,7 @@ export class ClaudeObservedConfigDirs {
       )
       const filtered = valid.filter((dir) => !isOpenClaudeConfigDir(dir))
       if (filtered.length !== valid.length) {
-        try {
-          writeFileAtomically(this.filePath, JSON.stringify(filtered), { mode: 0o600 })
-        } catch {
-          // Non-fatal cleanup write.
-        }
+        this.save(filtered)
       }
       return filtered
     } catch {

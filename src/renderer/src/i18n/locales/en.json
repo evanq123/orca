@@ -10762,7 +10762,6 @@
           "codexConfigSyncUnreadableSource": "Codex is still using the settings it last synced because {{value0}} could not be read. Check that file's permissions.",
           "codexLoginLinkPending": "Open this link in the browser or profile you want to use to sign in to Codex.",
           "codexLoginLinkCopy": "Copy link",
-          "codexLoginLinkOpen": "Open",
           "7c5d8a4e1b": "MiniMax API key was not saved.",
           "4d2c7b9e83": "MiniMax API key saved.",
           "f8a4b9d210": "MiniMax endpoint",
@@ -24981,7 +24980,6 @@
         "loading": "Loading {{provider}} usage…",
         "failed": "{{provider}} usage couldn't be loaded.",
         "codexVersion": "This Codex version doesn’t report usage. Update Codex.",
-        "apiKeyAuth": "Codex usage isn’t available with an API key. Sign in to Codex with a ChatGPT account to view usage.",
         "title": "{{provider}} usage",
         "account": "Account used by this chat",
         "retry": "Try again",
@@ -25000,7 +24998,8 @@
         "geminiKey": "Gemini API key",
         "signedOut": "Not signed in",
         "unknown": "Account unavailable",
-        "noQuota": "Quota isn't available for this account."
+        "noQuota": "Quota isn't available for this account.",
+        "apiKeyEstimate": "ChatGPT limits don’t apply to API keys. Check the status bar for estimated API spend."
       },
       "mcpApp": {
         "closed": "The {{server}} app was closed",
@@ -28579,10 +28578,7 @@
       "saveShort": "Save",
       "chatTitle": "Antigravity Chat",
       "terminalTitle": "agy in the terminal",
-      "terminalDescription": "Uses agy's own saved accounts. Switching applies to new agy sessions.",
       "addAccountHelp": "To add an account, run /logout in agy, sign in again, then Save it here.",
-      "description": "Chats and agy share Google accounts. Chats can also use a Gemini API key or gcloud.",
-      "descriptionWindows": "Chats and agy share Google accounts. Switching changes the host’s default agy login. Chats can also use a Gemini API key or gcloud.",
       "signInGoogle": "Sign in with Google",
       "chatCancelSignIn": "Cancel sign-in",
       "chatCopied": "Copied",
@@ -28756,7 +28752,64 @@
       "signInAgain": "Sign in again",
       "usageSignInLabel": "Signed out",
       "usageSignInMessage": "Sign in to see usage.",
-      "usageSignInSettingsMessage": "Open Settings → Accounts to sign in."
+      "usageSignInSettingsMessage": "Open Settings → Accounts to sign in.",
+      "activate": "Save and activate",
+      "addKey": "Add OpenAI project key",
+      "adminDenied": "Check the OpenAI Admin key and its organization permissions.",
+      "adminHelp": "Optional. Orca reads costs and the hard limit for this key. An Admin key grants broad organization access. Only enter it on a trusted device.",
+      "adminKey": "OpenAI Admin key",
+      "adminKeyInProjectField": "Admin keys are for billing only. Select the wallet icon on your saved API account and use the OpenAI Admin key field.",
+      "adminKeyInReplacement": "Admin keys are for billing only. Choose Cancel to return to monthly billing.",
+      "amountThisMonth": "{{amount}} this month",
+      "apiKeyLabel": "API key",
+      "billingStorage": "Protected storage is unavailable. Unlock the OS keyring or connect for this session only.",
+      "billingTitle": "OpenAI monthly billing",
+      "billingUnavailable": "Billing unavailable",
+      "billingUnlinked": "Billing unlinked",
+      "blocked": "OpenAI is blocking requests at the key limit.",
+      "cancel": "Cancel",
+      "change": "Codex signs in with {{method}}. Change",
+      "changeProjectKey": "Replace project API key…",
+      "chat": "ChatGPT account",
+      "chatGpt": "Sign in with ChatGPT",
+      "checking": "Checking billing…",
+      "confirmDisconnect": "Disconnect billing for this key? Codex will keep using the project API key.",
+      "connect": "Connect billing",
+      "connecting": "Connecting…",
+      "detected": "Detected",
+      "disconnect": "Disconnect",
+      "disconnectBilling": "Disconnect billing",
+      "disconnectOnReplace": "Replacing the key disconnects its billing access.",
+      "edit": "Key and budget",
+      "key": "OpenAI API key",
+      "keyCap": "Monthly hard limit for this key.",
+      "localEstimate": "Estimated from local Codex sessions at API list prices.",
+      "matchFailed": "Could not identify one active key in this project. Check the project ID and saved API key.",
+      "menuTitle": "Codex signs in with",
+      "monthSync": "OpenAI · UTC month · Synced {{time}}. Recent costs may be delayed.",
+      "noKeyCap": "No hard limit on this key.",
+      "noSpend": "Codex API key · Billing unavailable",
+      "openSignInLink": "Open sign-in link",
+      "payAsYouGo": "Pay as you go",
+      "projectApiKey": "OpenAI project API key",
+      "projectFailed": "Enter the project ID for this API key.",
+      "projectId": "OpenAI project ID",
+      "protected": "Saved with OS protection.",
+      "refresh": "Refresh",
+      "refreshFailed": "Could not refresh Codex accounts.",
+      "remember": "Remember with OS protection",
+      "replace": "Replace key",
+      "replaceKey": "New project API key",
+      "retryBilling": "Could not read OpenAI costs. Select the wallet icon in AI Accounts → Codex to refresh.",
+      "saved": "Saved",
+      "scope": "Applies to Codex chats and terminals on this host. API usage is billed separately.",
+      "separateBilling": "Use the project key that runs Codex. To connect an Admin key, select the wallet icon on a saved API account.",
+      "sessionOnly": "Connected until Orca quits.",
+      "settings": "Sign-in settings…",
+      "setupBilling": "In AI Accounts → Codex, select the wallet icon to connect billing.",
+      "switchFailed": "Could not switch Codex accounts. Check your sign-in in AI Accounts.",
+      "syncFailed": "Could not read OpenAI billing. Please try again.",
+      "thisMonth": "this month"
     },
     "managedData": {
       "description": "Run this command on the Orca host. Your choice applies to new explicit launches there. Direct SSH relay and Windows-hosted WSL launches use their own credentials.",
@@ -36587,5 +36640,128 @@
   "resetUndo": {
     "message": "{{setting}} reset to default",
     "undo": "Undo"
+  },
+  "fork": {
+    "accounts": {
+      "search": {
+        "16f0ee47f9": "API key",
+        "8b7d1a3187": "OpenAI",
+        "9b009d7d02": "OpenAI billing",
+        "a10442b669": "monthly budget"
+      }
+    },
+    "agent": {
+      "catalog": {
+        "entries": {
+          "primary": {
+            "5ec00f3ed9": "OpenCodex"
+          }
+        }
+      }
+    },
+    "AntigravityHostActions": {
+      "66fa7e3046": "Refreshing accounts",
+      "a300ce5f48": "Sign in or change Google account",
+      "a81bc149df": "Open Gemini API budget"
+    },
+    "AntigravityHostMenu": {
+      "0933259b8d": "Manage Accounts…",
+      "88774da5d4": "Gemini API key",
+      "9cda885bb3": "Pay per use",
+      "bf0757d213": "Open Antigravity details and account switcher"
+    },
+    "AntigravityHostRows": {
+      "88774da5d4": "Gemini API key",
+      "a7342755f6": "No Google login detected. Use the account icon to sign in with agy."
+    },
+    "CodexApiKeyForm": {
+      "2cad786279": "sk-proj-…"
+    },
+    "CodexBillingForm": {
+      "cf984f5199": "sk-admin-…",
+      "ea518e9800": "proj_…"
+    },
+    "GeminiBudgetSettings": {
+      "047f9f9515": "Edit connection",
+      "19766ed6cc": "Cancel",
+      "258cfd41f3": "Resume budget updates",
+      "3424ac7de3": "Use a dedicated pull subscription for a fixed monthly USD budget filtered to Gemini API with savings excluded. Verify the project in Google Cloud. Budget notifications do not identify the project.",
+      "4993400bfa": "Forget quota",
+      "501a2085c3": "Gemini API budget",
+      "50c310603c": "Set up Pub/Sub",
+      "55f0294afa": "Gemini API budget controls",
+      "65f99be299": "Choose an impersonated ADC or dedicated service account JSON file with Pub/Sub Subscriber access only. Orca saves a copy with OS protection and reconnects on startup. Leave your Gemini API key in AI Accounts.",
+      "6e8f41bc32": "Forget cached quota",
+      "6fa2ff248c": "Choose credentials and connect",
+      "72021eb70e": "Connecting…",
+      "90812be0b8": "Remove the saved Pub/Sub connection and cached budget from this device?",
+      "aafb3a0ea8": ". Stripes show estimated token costs from new chats. Each report replaces earlier estimates, even when billing lags.",
+      "acfc5be785": "Disconnect",
+      "cdf52a7a4a": "Estimate Orca spending between Google reports",
+      "cfa20c10d4": "Last Google quota on this host",
+      "d0ce064053": "Enable only if your Gemini API key belongs to",
+      "eb4a3e194b": "Reconnect to Pub/Sub",
+      "f8423fd915": "Remove the cached Google quota from this device?",
+      "f8daded9fc": "My Gemini key belongs to this project. Estimate Orca spending between Google reports for new chats.",
+      "fa7bf8296c": "Pause budget updates",
+      "fed355a17f": "Track monthly Google Cloud spending for one project, across all API keys. Reports can lag by several hours.",
+      "ff71f7d358": "Disconnect billing"
+    },
+    "GeminiBudgetStatus": {
+      "06591970cb": "Displayed report received",
+      "0831e2b7aa": "Monthly Gemini API budget used",
+      "1737b937ed": "Orca estimate +",
+      "17b286b7d7": "· Before credits",
+      "24e94f83ba": "Project budget before credits ·",
+      "2a01618200": "Gemini API · Monthly",
+      "4e265cf8fc": "Reset passed",
+      "5206f2a21e": "Connected ·",
+      "5510b12a58": "this month",
+      "55bddddcb4": "Estimated monthly Gemini API budget used",
+      "5a7ba8b4eb": "{{value0}} this month{{value1}}",
+      "62a2fed3d6": "pending",
+      "661be9438f": "Google published",
+      "679e370743": "Stale ·",
+      "6976a029d0": "turns",
+      "7ddb44d8a5": "just now",
+      "8f96c99ae2": "Unable to read local usage.",
+      "9b473845f6": "turn",
+      "9b4aa86b9b": "Last Pub/Sub receipt",
+      "9ee59986a1": "{{value0}} hr ago",
+      "b6a6dd01d8": "{{value0}} min ago",
+      "b894c55492": "unpriced",
+      "baac2fd21b": "Orca API",
+      "bbaf7e49ab": "· Repeat or older report",
+      "c516115246": "Waiting for the first report this month…",
+      "c8e5998f6a": "API",
+      "ce770667e5": "Google",
+      "cfa20c10d4": "Last Google quota on this host",
+      "f5ab2b9a3b": "{{value0}} days ago",
+      "f85d2d9a38": "{{value0}}% left",
+      "fa154505c3": "Cached · Checked",
+      "faf2af039b": "since publication"
+    },
+    "NativeChatInference": {
+      "1ae3fcff1a": "Decode",
+      "43b96ab5b7": "Last turn output: {{value0}} tokens",
+      "57f0b2dd3a": "Last turn token usage",
+      "64bd362ac0": "Last turn input: {{value0}} tokens (including cached)",
+      "6e9abd8d22": "Last turn",
+      "8bc1d53cc5": "In",
+      "9a3c546043": "Out",
+      "a5fee81c7a": "Estimated from the first to last streamed text, including buffering",
+      "b975f9e611": "Uncached input divided by time to first streamed text, including queue and network time",
+      "c39cc53756": "Reported generation speed",
+      "d602d6e653": "Prefill",
+      "dca726db96": "Reported prompt processing speed"
+    },
+    "stats": {
+      "search": {
+        "501a2085c3": "Gemini API budget",
+        "6859e7b331": "Pub/Sub",
+        "69bd2211a0": "Google Cloud",
+        "84eec2497a": "project spending"
+      }
+    }
   }
 }

@@ -1,3 +1,4 @@
+import { translate } from '@/i18n/i18n'
 import { useResetCountdownClock } from '../usage/useResetCountdownClock'
 import { useState, type ReactNode } from 'react'
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
@@ -69,7 +70,7 @@ export function AntigravityHostMenu({
         }
       : antigravity
   const label = keyActive
-    ? 'Gemini API key'
+    ? translate('fork.AntigravityHostMenu.88774da5d4', 'Gemini API key')
     : (host.current ?? antigravityChatBillingSource(billed, t)?.name ?? 'Google account')
   const manage = () => {
     setOpen(false)
@@ -87,7 +88,10 @@ export function AntigravityHostMenu({
       provider={displayReading}
       asSubmenu={asSubmenu}
       triggerContent={triggerContent}
-      ariaLabel="Open Antigravity details and account switcher"
+      ariaLabel={translate(
+        'fork.AntigravityHostMenu.bf0757d213',
+        'Open Antigravity details and account switcher'
+      )}
       variant="account"
       accountLabel={label}
       accountStatus={
@@ -139,7 +143,7 @@ export function AntigravityHostMenu({
           )}
           {(host.hasKey || keyActive) && (
             <AccountSwitchRowItem
-              label="Gemini API key"
+              label={translate('fork.AntigravityHostMenu.88774da5d4', 'Gemini API key')}
               active={keyActive}
               disabled={busy || keyActive}
               onSelect={(event) => {
@@ -148,14 +152,18 @@ export function AntigravityHostMenu({
               }}
             >
               <span className="block text-right text-muted-foreground tabular-nums">
-                {report ? monthlyBudgetLabel(report) : 'Pay per use'}
+                {report
+                  ? monthlyBudgetLabel(report)
+                  : translate('fork.AntigravityHostMenu.9cda885bb3', 'Pay per use')}
               </span>
             </AccountSwitchRowItem>
           )}
         </AccountSwitchList>
       )}
       <DropdownMenuSeparator />
-      <DropdownMenuItem onSelect={manage}>Manage Accounts…</DropdownMenuItem>
+      <DropdownMenuItem onSelect={manage}>
+        {translate('fork.AntigravityHostMenu.0933259b8d', 'Manage Accounts…')}
+      </DropdownMenuItem>
     </ProviderDetailsMenu>
   )
 }

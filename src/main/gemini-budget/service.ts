@@ -1,3 +1,4 @@
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { presentBudget } from './view'
 import { chooseCredentials, protectedStore } from './credentials'
 import { app, utilityProcess, BrowserWindow } from 'electron'
@@ -19,11 +20,13 @@ import { applyDelivery, connectionSchema, emptyLedger } from './notification'
 import { credentialSchema, type WorkerMessage, type SubscriberConfig } from './subscriber'
 import { readBytes, save, readLedger, updateLedger, saveActivity, digest, directory } from './store'
 
-const settingsSchema = z.object({
-  enabled: z.boolean(),
-  connection: connectionSchema,
-  sealed: z.string().max(131072)
-})
+const settingsSchema = lazyZodSchema(() =>
+  z.object({
+    enabled: z.boolean(),
+    connection: connectionSchema,
+    sealed: z.string().max(131072)
+  })
+)
 type Settings = z.infer<typeof settingsSchema>
 const file = () => join(directory(), 'subscription.json')
 const cache = (c: BudgetConnection) =>
