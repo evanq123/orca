@@ -24,7 +24,7 @@ import {
   AgentRowPermissionControl,
   type AgentRowPermission
 } from '../permissions/AgentRowPermissions'
-import { AgentCommandOverrideInput } from '../../../agent/launch-settings/AgentCommandOverrideInput'
+import { AgentCommandFields } from './AgentCommandFields'
 import {
   AgentDefaultArgsInput,
   AgentDefaultEnvInput
@@ -52,6 +52,8 @@ export type AgentCatalogRowProps = {
   isDetected: boolean
   isEnabled: boolean
   cmdOverride: string | undefined
+  chatExecutable?: string
+  onSaveChatExecutable?: (value: string) => Promise<void>
   argsOverride: string
   envOverride: Record<string, string>
   onSetEnabled: (enabled: boolean) => void
@@ -93,6 +95,8 @@ export function AgentCatalogRow({
   isDetected,
   isEnabled,
   cmdOverride,
+  chatExecutable,
+  onSaveChatExecutable,
   argsOverride,
   envOverride,
   onSetEnabled,
@@ -120,24 +124,23 @@ export function AgentCatalogRow({
     useAgentCatalogRowExpansion(cmdOpen, setCmdOpen)
   const panelId = useId()
   const chatCommand =
-    opensAs?.value === 'chat' ? acpChatCommandIgnoringTerminal(agentId) : undefined
+    opensAs?.value !== 'chat'
+      ? undefined
+      : chatExecutable
+        ? [chatExecutable, agentId === 'dsh' ? 'acp' : '--acp'].join(' ')
+        : acpChatCommandIgnoringTerminal(agentId)
   const command = chatCommand ?? [cmdOverride || defaultCmd, launchArgs].filter(Boolean).join(' ')
-  const chatCommandNote = chatCommand
-    ? t(
-        'settings.agents.chatCommandTerminalOnly',
-        'Command only affects {{agent}} in the CLI. Chats start {{agent}} with {{command}}.',
-        { agent: label, command: chatCommand }
-      )
-    : undefined
   const commandInput = (
-    <AgentCommandOverrideInput
-      key={cmdOverride ?? defaultCmd}
+    <AgentCommandFields
+      agentId={agentId}
+      label={label}
       defaultCmd={defaultCmd}
       cmdOverride={cmdOverride}
       onSaveOverride={onSaveOverride}
-      undoField={`${agentId}:command`}
-      disabled={isDetected && chatCommand !== undefined}
-      note={chatCommandNote}
+      chatExecutable={chatExecutable}
+      onSaveChatExecutable={onSaveChatExecutable}
+      chatCommand={chatCommand}
+      isDetected={isDetected}
     />
   )
   return (

@@ -1,3 +1,4 @@
+import { chatExecutableFields } from './chat-executable-fields'
 import { useAppStateValue } from '@/store/retained-views/app-state-view'
 import { useAppStateValueWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { AgentCliUpdateButton } from '@/components/agent-cli-update/AgentCliUpdateButton'
@@ -238,6 +239,7 @@ export function AgentLaunchSettingsCatalog({
     isDetected,
     isEnabled: isTuiAgentEnabled(agent.id, settings.disabledTuiAgents),
     cmdOverride: settings.agentCmdOverrides[agent.id],
+    ...chatExecutableFields(agent.id, settings, mutate, local ? undefined : refresh),
     argsOverride:
       choicesSupported && settings.agentChoices
         ? (settings.agentChoices.userArgs[agent.id] ?? '')

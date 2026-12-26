@@ -123,6 +123,7 @@ export const HOST_MODEL_CATALOG_ACCOUNT_SETTINGS = [
   'activeClaudeManagedAccountIdsByRuntime',
   'claudeManagedAccounts',
   'agentDefaultEnv',
+  'agentChatCmdOverrides',
   'agentCmdOverrides'
 ] as const satisfies readonly (keyof GlobalSettings)[]
 

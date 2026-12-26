@@ -14,11 +14,8 @@ import {
   resolveExecutableCommandAsync
 } from '../../../shared/shell/command-resolution/node-cli-command-async-resolution'
 import { isCodexAppFallback } from '../../../shared/shell/command-resolution/codex-app-launcher'
-import { allowedAgentCommandPlan } from '../../../shared/agent-launch/startup/allowed-agent-command-plan'
-import {
-  hasExplicitTuiLaunchCommand,
-  structuredAgentCommandPlan
-} from '../../../shared/agent-launch/startup/tui-agent-launch-command-override'
+import { commandPlan, type CommandSettings } from './chat-command-plan'
+import { hasExplicitTuiLaunchCommand } from '../../../shared/agent-launch/startup/tui-agent-launch-command-override'
 import {
   providerDiagnostic,
   withProviderDiagnostic
@@ -66,9 +63,11 @@ export function assertStructuredAgentResolutionCurrent(
 
 /** `antigravityChatAuth` picks the home a host backend launches agy in. */
 export type StructuredAgentCommandSettings = Partial<
-  Pick<GlobalSettings, 'agentCmdOverrides' | 'agentDefaultEnv' | 'antigravityChatAuth'>
+  Pick<
+    GlobalSettings,
+    'agentCmdOverrides' | 'agentChatCmdOverrides' | 'agentDefaultEnv' | 'antigravityChatAuth'
+  >
 >
-type CommandSettings = StructuredAgentCommandSettings
 type CommandOptions = NonNullable<Parameters<typeof resolveExecutableCommand>[1]>
 
 function resolveOverride(
@@ -76,7 +75,7 @@ function resolveOverride(
   settings: CommandSettings | null | undefined,
   options: CommandOptions
 ) {
-  const plan = allowedAgentCommandPlan(agent, settings, options.platform)
+  const plan = commandPlan(agent, settings, options.platform)
   const overlay = settings?.agentDefaultEnv?.[agent]
   const command = plan
     ? resolveExecutableCommand(plan.program, {
@@ -105,7 +104,7 @@ async function resolveOverrideAsync(
   settings: CommandSettings | null | undefined,
   options: CommandOptions
 ) {
-  const plan = allowedAgentCommandPlan(agent, settings, options.platform)
+  const plan = commandPlan(agent, settings, options.platform)
   if (!plan) {
     return null
   }
@@ -137,15 +136,14 @@ function finalizeOverride(
   options: CommandOptions,
   invocation: { command: string; prefixArgs: string[]; program: string } | null
 ): StructuredAgentCommand {
-  const configured = settings.agentCmdOverrides?.[agent]?.trim() ?? ''
   const platform = options.platform ?? process.platform
   if (!invocation || !isSpawnableCommand(platform, invocation.command)) {
     const refusal = new AgentSessionPreSpawnError(
-      `the ${agent} Command setting is not a runnable program`,
+      `the ${agent} ${settings.literalExecutable ? 'Chat executable' : 'Command'} setting is not a runnable program`,
       { reason: 'agentCommandNotRunnable' }
     )
     // Shell syntax keeps the general sentence, which says how to fix it; only a name not found is named.
-    const plan = invocation ? null : structuredAgentCommandPlan(configured, platform)
+    const plan = invocation ? null : commandPlan(agent, settings, platform)
     throw plan
       ? withProviderDiagnostic(
           refusal,
@@ -192,7 +190,7 @@ export function resolveStructuredAgentCommand(
   options: CommandOptions = {},
   stock: { command?: string; resolve?: typeof resolveCliCommand } = {}
 ): StructuredAgentCommand {
-  if (!hasExplicitTuiLaunchCommand(settings, agent)) {
+  if (!settings.literalExecutable && !hasExplicitTuiLaunchCommand(settings, agent)) {
     // WSL PATH may contain drive-mounted Windows shims after native entries.
     const command = stock.command ?? agent
     const resolved = resolveGuestNativeProgram(command, options, stock.resolve)
@@ -208,7 +206,7 @@ export async function resolveStructuredAgentCommandAsync(
   options: CommandOptions = {},
   stock: { command?: string } = {}
 ): Promise<StructuredAgentCommand> {
-  if (!hasExplicitTuiLaunchCommand(settings, agent)) {
+  if (!settings.literalExecutable && !hasExplicitTuiLaunchCommand(settings, agent)) {
     const command = stock.command ?? agent
     const resolved = await resolveGuestNativeProgramAsync(command, options)
     return finalizeStockCommand(agent, command, resolved, options)

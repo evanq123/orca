@@ -36,6 +36,7 @@ export type StructuredAgentAvailabilityReader = (
 const SHELL_SETTINGS = ['terminalWindowsShell', 'terminalWindowsPowerShellImplementation'] as const
 /** Every setting the snapshot reads, so a change to any of them can change it. */
 const HEALTH_SETTINGS = [
+  'agentChatCmdOverrides',
   'agentCmdOverrides',
   'agentDefaultEnv',
   'nativeChatInheritShellEnvironment',

@@ -12,6 +12,7 @@ const launchSettings = new Set([
   'activeCodexManagedAccountIdsByRuntime',
   'antigravityChatAuth',
   'floatingTerminalCwd',
+  'agentChatCmdOverrides',
   'agentCmdOverrides',
   'agentDefaultArgs',
   'agentDefaultEnv',

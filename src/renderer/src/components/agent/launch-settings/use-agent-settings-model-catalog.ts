@@ -39,6 +39,7 @@ function affectsHostModelCatalog(
   return (
     !mutation ||
     ((mutation.type === 'command' ||
+      mutation.type === 'chat-executable' ||
       mutation.type === 'environment-set' ||
       mutation.type === 'environment-remove') &&
       mutation.agent === agent)

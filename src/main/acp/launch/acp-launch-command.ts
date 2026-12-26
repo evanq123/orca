@@ -1,5 +1,6 @@
 // Which program an ACP chat runs: its Command setting, Orca's managed release, PATH, or a host backend.
 
+import { acpCommandSettings } from '../../native-chat/agent-launch/chat-command-plan'
 import { delimiter, isAbsolute } from 'node:path'
 import { resolveCliCommandAsync } from '../../../shared/shell/command-resolution/node-cli-command-async-resolution'
 import { homedir } from 'node:os'
@@ -13,10 +14,7 @@ import {
   type StructuredAgentCommandSettings
 } from '../../native-chat/agent-launch/structured-agent-command-resolution'
 import { isAgentSessionPreSpawnError } from '../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
-import {
-  copyBesidePinnedMembers,
-  resolveInstalledRuntimeRelease
-} from '../../node-runtime/managed-runtime-release'
+import * as runtimeRelease from '../../node-runtime/managed-runtime-release'
 import {
   copyBesidePinnedMembersAsync,
   resolveInstalledRuntimeReleaseAsync
@@ -70,7 +68,7 @@ export function resolveAcpLaunchCommand(
 ): StructuredAgentCommand & { version?: string } {
   const homePath = env.HOME ?? env.USERPROFILE ?? options.homePath ?? homedir()
   const pathEnv = acpSearchPath(spec, env, homePath)
-  const settings = spec.ignoreAgentCommandSetting ? {} : (options.commandSettings ?? {})
+  const settings = acpCommandSettings(spec, options.commandSettings)
   const stock = {
     command: spec.command,
     ...(options.resolveCommand ? { resolve: options.resolveCommand } : {})
@@ -86,12 +84,12 @@ export function resolveAcpLaunchCommand(
   }
   const pin = managedRuntime.pin()
   const root = options.dataDirectory && managedRuntime.root(options.dataDirectory)
-  const release = root ? resolveInstalledRuntimeRelease(root, pin).release : null
+  const release = root ? runtimeRelease.resolveInstalledRuntimeRelease(root, pin).release : null
   if (release) {
     return { ...resolve(release.folder), version: release.version }
   }
   const { command } = resolve(pathEnv)
-  const pinned = command !== spec.command && copyBesidePinnedMembers(command, pin)
+  const pinned = command !== spec.command && runtimeRelease.copyBesidePinnedMembers(command, pin)
   return { command: pinned || spec.command, prefixArgs: [] }
 }
 
@@ -103,7 +101,7 @@ export async function resolveAcpLaunchCommandAsync(
 ): Promise<StructuredAgentCommand & { version?: string }> {
   const homePath = env.HOME ?? env.USERPROFILE ?? options.homePath ?? homedir()
   const pathEnv = acpSearchPath(spec, env, homePath)
-  const settings = spec.ignoreAgentCommandSetting ? {} : (options.commandSettings ?? {})
+  const settings = acpCommandSettings(spec, options.commandSettings)
   const stock = {
     command: spec.command,
     ...(options.resolveCommand ? { resolve: options.resolveCommand } : {})

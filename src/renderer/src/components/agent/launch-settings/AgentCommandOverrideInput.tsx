@@ -11,6 +11,8 @@ export function AgentCommandOverrideInput({
   cmdOverride,
   onSaveOverride,
   undoField,
+  label,
+  placeholder,
   disabled = false,
   note
 }: {
@@ -19,6 +21,8 @@ export function AgentCommandOverrideInput({
   /** Called only when the saved command changes. */
   onSaveOverride: (value: string) => void | Promise<void>
   undoField: string
+  label?: string
+  placeholder?: string
   disabled?: boolean
   note?: string
 }): React.JSX.Element {
@@ -27,7 +31,7 @@ export function AgentCommandOverrideInput({
   const [cmdDraft, setCmdDraft] = useState(draftSeed)
   const { pending, write } = useAgentLaunchFieldWrite()
   const noteId = useId()
-  const commandLabel = t('auto.components.settings.AgentsPane.2e45ca29b6', 'Command')
+  const commandLabel = label ?? t('auto.components.settings.AgentsPane.2e45ca29b6', 'Command')
   const offerUndo = useResetUndo({
     field: undoField,
     label: commandLabel,
@@ -83,7 +87,7 @@ export function AgentCommandOverrideInput({
               event.currentTarget.blur()
             }
           }}
-          placeholder={defaultCmd}
+          placeholder={placeholder ?? defaultCmd}
           spellCheck={false}
           aria-describedby={note ? noteId : undefined}
           variant="code"

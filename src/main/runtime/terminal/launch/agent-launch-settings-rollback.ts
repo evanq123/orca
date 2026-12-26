@@ -24,6 +24,10 @@ export function agentLaunchSettingsRollbackUpdates(
     Object.is(current.disabledTuiAgents, applied.disabledTuiAgents)
       ? { disabledTuiAgents: before.disabledTuiAgents ?? [] }
       : {}),
+    ...(Object.hasOwn(updates, 'agentChatCmdOverrides') &&
+    Object.is(current.agentChatCmdOverrides, applied.agentChatCmdOverrides)
+      ? { agentChatCmdOverrides: before.agentChatCmdOverrides ?? {} }
+      : {}),
     ...(Object.hasOwn(updates, 'agentCmdOverrides') &&
     Object.is(current.agentCmdOverrides, applied.agentCmdOverrides)
       ? { agentCmdOverrides: before.agentCmdOverrides ?? {} }

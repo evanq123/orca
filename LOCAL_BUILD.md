@@ -46,3 +46,25 @@ Orca supports custom isolated harness wrappers without hardcoding any specific g
   - Uses native `vibe-acp` and `VIBE_HOME` (default `~/.vibe`).
 - **Optional external catalog override for ACP harnesses** (`opencode`, `opencode2`, `qwen-code`, `hermes`, `dsh`, `mistral-vibe`):
   - Set `ORCA_MODEL_CATALOG_FILE=/path/to/catalog.json` (and optionally `ORCA_EXTERNAL_CATALOG_AGENTS=opencode,dsh,...` to scope to specific agents) to probe those wrappers with `--orca-models-json` and watch the catalog file for refreshes.
+
+### Separate Qwen and DeepSeek Chat from terminal commands
+
+In **Settings → Agents**, select the execution host and expand each agent. Leave **Command** at its terminal default. Set **Chat executable** to a dedicated program name on that host's PATH or its full unquoted path, including spaces if needed. Use a stable installation directory outside versioned releases. For example, install the harness binaries under distinct names:
+
+```sh
+# Run from the directory containing the downloaded harness executables.
+mkdir -p "$HOME/.local/bin"
+install -m 755 ./qwencode "$HOME/.local/bin/harness-qwen"
+install -m 755 ./dsh "$HOME/.local/bin/harness-dsh"
+```
+
+| Agent            | Terminal default | Chat executable             | Chat invocation      |
+| ---------------- | ---------------- | --------------------------- | -------------------- |
+| Qwen Code        | `qwen`           | `~/.local/bin/harness-qwen` | `harness-qwen --acp` |
+| DeepSeek Harness | `dsh-tui .`      | `~/.local/bin/harness-dsh`  | `harness-dsh acp`    |
+
+Do not include arguments in the new field. Orca adds the ACP arguments, including any DeepSeek `--patch` options. Older clients used `dsh --profile acp`. The fork sends `dsh acp` and requires no legacy dispatch script. A missing configured executable fails the chat launch. Reset restores Qwen's existing Command fallback and DeepSeek's independent `dsh acp` default. Older hosts without this setting must be upgraded to display the field.
+
+For the harness picker, start the Orca host with `ORCA_EXTERNAL_CATALOG_AGENTS=qwen-code,dsh` (merge with any other selected agents). Optionally set `ORCA_MODEL_CATALOG_FILE` to watch an existing catalog. If using portable mode, make `LLM_HARNESS_HOME` available to the harnesses in both discovery and Chat. Finder does not read terminal shell startup files. Supply these variables in the launcher's environment or use dedicated executable scripts that set the home and forward every argument unchanged.
+
+**macOS smoke check** — With system and harness CLIs installed, record `command -v qwen dsh dsh-tui` in a terminal. Run each dedicated executable with `--version` and `--orca-models-json`. Refresh Agents, open a new Chat for each, compare the picker to the JSON, then send a short prompt. Check that ordinary shell lookups and Orca's CLI launches still use the original commands. Temporarily enter a nonexistent Chat path and confirm a new Chat fails instead of starting the system agent. Restore the dedicated path. Use a disposable profile for this exercise.

@@ -57,6 +57,7 @@ type AgentLaunchSettings = Partial<
   Pick<
     GlobalSettings,
     | 'agentCmdOverrides'
+    | 'agentChatCmdOverrides'
     | 'agentDefaultEnv'
     | 'agentDefaultArgs'
     | 'nativeChatInheritShellEnvironment'
@@ -72,19 +73,28 @@ function launchKeys(settings: AgentLaunchSettings): Map<string, string> {
   const commands = new Map<string, string | undefined>(
     Object.entries(settings.agentCmdOverrides ?? {})
   )
+  const chatCommands = new Map<string, string | undefined>(
+    Object.entries(settings.agentChatCmdOverrides ?? {})
+  )
   const envs = new Map<string, Record<string, string> | undefined>(
     Object.entries(settings.agentDefaultEnv ?? {})
   )
   const keys = new Map<string, string>()
   for (const agent of new Set([
     ...commands.keys(),
+    ...chatCommands.keys(),
     ...envs.keys(),
     ...Object.keys(settings.agentDefaultArgs ?? {})
   ])) {
     const env = Object.entries(envs.get(agent) ?? {}).sort(([a], [b]) => a.localeCompare(b, 'en'))
     keys.set(
       agent,
-      JSON.stringify([commands.get(agent) ?? null, env, settings.agentDefaultArgs?.[agent]])
+      JSON.stringify([
+        commands.get(agent) ?? null,
+        chatCommands.get(agent),
+        env,
+        settings.agentDefaultArgs?.[agent]
+      ])
     )
   }
   return keys
