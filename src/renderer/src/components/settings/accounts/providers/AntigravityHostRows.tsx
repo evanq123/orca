@@ -1,4 +1,4 @@
-import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import { AccountCard } from '../account-card'
 import type { useAntigravityHostMethods } from '../../../provider-accounts/antigravity-host-methods'
 import type { AntigravityChatAuth } from '../../../provider-accounts/use-antigravity-chat-auth'
@@ -17,6 +17,8 @@ export function AntigravityHostRows({
   google?: boolean
   error: string | undefined
 }) {
+  const t = useTranslate()
+
   return (
     <>
       {(host.failure || error || (!signIn.verification && signIn.alert)) && (
@@ -37,7 +39,7 @@ export function AntigravityHostRows({
       )}
       {!chatAuth.editing && host.hasKey && !host.keyActive && (
         <AccountCard
-          title={translate('fork.AntigravityHostRows.88774da5d4', 'Gemini API key')}
+          title={t('fork.AntigravityHostRows.88774da5d4', 'Gemini API key')}
           accountId="gemini-api-key"
           detail={
             chatAuth.detection?.apiKey.source === 'environment'
@@ -51,7 +53,7 @@ export function AntigravityHostRows({
       )}
       {!host.signedIn && chatAuth.detection && !chatAuth.editing && google && !signIn.signingIn && (
         <p className="py-2 text-xs text-muted-foreground">
-          {translate(
+          {t(
             'fork.AntigravityHostRows.a7342755f6',
             'No Google login detected. Use the account icon to sign in with agy.'
           )}

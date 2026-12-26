@@ -1,4 +1,3 @@
-import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { TurnInferenceSchema } from './turn-inference-schema'
 // Validate replayed JSON deeply before unguarded reducers/renderers read it; malformed rows fail load without deletion.
 // Extend with keys, open-union tags or a new row v; never tighten existing types/bounds/closed sets.
@@ -28,7 +27,7 @@ import {
   type AgentJournalRenderItem
 } from './agent-session-journal-types'
 import { AgentJournalResolutionSchema } from './agent-session-journal-resolution-schema'
-import { unwrapLazyZodSchema } from '../../schema/lazy-zod-schema'
+import { lazyZodSchema, unwrapLazyZodSchema } from '../../schema/lazy-zod-schema'
 import { FreeTextInput } from './agent-session-journal-free-text-input-schema'
 import { BlockMcpApp, JournalMcpApp } from './agent-session-journal-mcp-app-schema'
 import { EditPatch, toolMetadataFields } from './agent-session-journal-tool-metadata-schema'

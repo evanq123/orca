@@ -1,4 +1,4 @@
-import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import {
   FileKey,
   Link2Off,
@@ -30,6 +30,8 @@ const fields = [
   ['budgetId', 'Budget ID', 'Budget resource ID, without the path']
 ] as const
 export function GeminiBudgetSettings() {
+  const t = useTranslate()
+
   const view = useGeminiBudget(true)
   const [draft, setDraft] = useState<BudgetConnection>()
   const [busy, setBusy] = useState(false)
@@ -62,14 +64,14 @@ export function GeminiBudgetSettings() {
       <div
         className="flex items-center gap-0.5"
         role="group"
-        aria-label={translate('fork.GeminiBudgetSettings.55f0294afa', 'Gemini API budget controls')}
+        aria-label={t('fork.GeminiBudgetSettings.55f0294afa', 'Gemini API budget controls')}
       >
         <SettingsIconButton
           icon={paused ? Play : Pause}
           label={
             paused
-              ? translate('fork.GeminiBudgetSettings.258cfd41f3', 'Resume budget updates')
-              : translate('fork.GeminiBudgetSettings.fa7bf8296c', 'Pause budget updates')
+              ? t('fork.GeminiBudgetSettings.258cfd41f3', 'Resume budget updates')
+              : t('fork.GeminiBudgetSettings.fa7bf8296c', 'Pause budget updates')
           }
           disabled={busy}
           onClick={() => void invoke(paused ? 'enable' : 'disable')}
@@ -77,20 +79,20 @@ export function GeminiBudgetSettings() {
         {!paused && (
           <SettingsIconButton
             icon={RefreshCw}
-            label={translate('fork.GeminiBudgetSettings.eb4a3e194b', 'Reconnect to Pub/Sub')}
+            label={t('fork.GeminiBudgetSettings.eb4a3e194b', 'Reconnect to Pub/Sub')}
             disabled={busy}
             onClick={() => void invoke('retry')}
           />
         )}
         <SettingsIconButton
           icon={Pencil}
-          label={translate('fork.GeminiBudgetSettings.047f9f9515', 'Edit connection')}
+          label={t('fork.GeminiBudgetSettings.047f9f9515', 'Edit connection')}
           disabled={busy}
           onClick={() => setDraft(view.connection)}
         />
         <SettingsIconButton
           icon={Link2Off}
-          label={translate('fork.GeminiBudgetSettings.ff71f7d358', 'Disconnect billing')}
+          label={t('fork.GeminiBudgetSettings.ff71f7d358', 'Disconnect billing')}
           destructive
           disabled={busy}
           onClick={() => setConfirm('disconnect')}
@@ -100,8 +102,8 @@ export function GeminiBudgetSettings() {
   return (
     <SettingsGroup
       id="gemini-api-budget"
-      title={translate('fork.GeminiBudgetSettings.501a2085c3', 'Gemini API budget')}
-      description={translate(
+      title={t('fork.GeminiBudgetSettings.501a2085c3', 'Gemini API budget')}
+      description={t(
         'fork.GeminiBudgetSettings.fed355a17f',
         'Track monthly Google Cloud spending for one project, across all API keys. Reports can lag by several hours.'
       )}
@@ -123,17 +125,17 @@ export function GeminiBudgetSettings() {
               }}
             />
             <span>
-              {translate(
+              {t(
                 'fork.GeminiBudgetSettings.cdf52a7a4a',
                 'Estimate Orca spending between Google reports'
               )}
               <span className="block text-muted-foreground">
-                {translate(
+                {t(
                   'fork.GeminiBudgetSettings.d0ce064053',
                   'Enable only if your Gemini API key belongs to'
                 )}{' '}
                 {view.connection.project}
-                {translate(
+                {t(
                   'fork.GeminiBudgetSettings.aafb3a0ea8',
                   '. Stripes show estimated token costs from new chats. Each report replaces earlier estimates, even when billing lags.'
                 )}
@@ -156,7 +158,7 @@ export function GeminiBudgetSettings() {
             }
           >
             <Plug aria-hidden="true" />
-            {translate('fork.GeminiBudgetSettings.50c310603c', 'Set up Pub/Sub')}
+            {t('fork.GeminiBudgetSettings.50c310603c', 'Set up Pub/Sub')}
           </Button>
         )}
         {draft && (
@@ -168,7 +170,7 @@ export function GeminiBudgetSettings() {
             }}
           >
             <p className="text-muted-foreground">
-              {translate(
+              {t(
                 'fork.GeminiBudgetSettings.3424ac7de3',
                 'Use a dedicated pull subscription for a fixed monthly USD budget filtered to Gemini API with savings excluded. Verify the project in Google Cloud. Budget notifications do not identify the project.'
               )}
@@ -189,13 +191,13 @@ export function GeminiBudgetSettings() {
                 checked={draft.trackActivity}
                 onCheckedChange={(v) => setDraft({ ...draft, trackActivity: v === true })}
               />
-              {translate(
+              {t(
                 'fork.GeminiBudgetSettings.f8daded9fc',
                 'My Gemini key belongs to this project. Estimate Orca spending between Google reports for new chats.'
               )}
             </label>
             <p className="text-muted-foreground">
-              {translate(
+              {t(
                 'fork.GeminiBudgetSettings.65f99be299',
                 'Choose an impersonated ADC or dedicated service account JSON file with Pub/Sub Subscriber access only. Orca saves a copy with OS protection and reconnects on startup. Leave your Gemini API key in AI Accounts.'
               )}
@@ -211,7 +213,7 @@ export function GeminiBudgetSettings() {
                   setError('')
                 }}
               >
-                {translate('fork.GeminiBudgetSettings.19766ed6cc', 'Cancel')}
+                {t('fork.GeminiBudgetSettings.19766ed6cc', 'Cancel')}
               </Button>
               <Button type="submit" size="sm" disabled={busy}>
                 {busy ? (
@@ -220,11 +222,8 @@ export function GeminiBudgetSettings() {
                   <FileKey aria-hidden="true" />
                 )}
                 {busy
-                  ? translate('fork.GeminiBudgetSettings.72021eb70e', 'Connecting…')
-                  : translate(
-                      'fork.GeminiBudgetSettings.6fa2ff248c',
-                      'Choose credentials and connect'
-                    )}
+                  ? t('fork.GeminiBudgetSettings.72021eb70e', 'Connecting…')
+                  : t('fork.GeminiBudgetSettings.6fa2ff248c', 'Choose credentials and connect')}
               </Button>
             </div>
           </form>
@@ -238,10 +237,7 @@ export function GeminiBudgetSettings() {
           <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
             <div>
               <div>
-                {translate(
-                  'fork.GeminiBudgetSettings.cfa20c10d4',
-                  'Last Google quota on this host'
-                )}
+                {t('fork.GeminiBudgetSettings.cfa20c10d4', 'Last Google quota on this host')}
               </div>
               <div className="text-muted-foreground">
                 {new Date(view.quota.checked).toLocaleString()}
@@ -249,7 +245,7 @@ export function GeminiBudgetSettings() {
             </div>
             <SettingsIconButton
               icon={Trash2}
-              label={translate('fork.GeminiBudgetSettings.6e8f41bc32', 'Forget cached quota')}
+              label={t('fork.GeminiBudgetSettings.6e8f41bc32', 'Forget cached quota')}
               destructive
               disabled={busy || Boolean(confirm)}
               onClick={() => setConfirm('forgetQuota')}
@@ -260,11 +256,11 @@ export function GeminiBudgetSettings() {
           <div className="space-y-2 border-t border-border pt-3">
             <p>
               {confirm === 'disconnect'
-                ? translate(
+                ? t(
                     'fork.GeminiBudgetSettings.90812be0b8',
                     'Remove the saved Pub/Sub connection and cached budget from this device?'
                   )
-                : translate(
+                : t(
                     'fork.GeminiBudgetSettings.f8423fd915',
                     'Remove the cached Google quota from this device?'
                   )}
@@ -276,7 +272,7 @@ export function GeminiBudgetSettings() {
                 disabled={busy}
                 onClick={() => setConfirm(undefined)}
               >
-                {translate('fork.GeminiBudgetSettings.19766ed6cc', 'Cancel')}
+                {t('fork.GeminiBudgetSettings.19766ed6cc', 'Cancel')}
               </Button>
               <Button
                 size="sm"
@@ -285,8 +281,8 @@ export function GeminiBudgetSettings() {
                 onClick={() => void invoke(confirm)}
               >
                 {confirm === 'disconnect'
-                  ? translate('fork.GeminiBudgetSettings.acfc5be785', 'Disconnect')
-                  : translate('fork.GeminiBudgetSettings.4993400bfa', 'Forget quota')}
+                  ? t('fork.GeminiBudgetSettings.acfc5be785', 'Disconnect')
+                  : t('fork.GeminiBudgetSettings.4993400bfa', 'Forget quota')}
               </Button>
             </div>
           </div>

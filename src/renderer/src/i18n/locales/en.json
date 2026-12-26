@@ -36739,7 +36739,12 @@
       "f5ab2b9a3b": "{{value0}} days ago",
       "f85d2d9a38": "{{value0}}% left",
       "fa154505c3": "Cached · Checked",
-      "faf2af039b": "since publication"
+      "faf2af039b": "since publication",
+      "22965568d2": "Connected",
+      "72021eb70e": "Connecting…",
+      "40c9e59c5e": "Stale",
+      "be5dff52ee": "Check connection",
+      "e159b06187": "Paused"
     },
     "NativeChatInference": {
       "1ae3fcff1a": "Decode",

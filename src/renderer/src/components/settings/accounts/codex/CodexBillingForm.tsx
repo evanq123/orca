@@ -1,4 +1,3 @@
-import { translate } from '@/i18n/i18n'
 import { KeyRound, Link2Off, Loader2, Plug, RefreshCw, ShieldCheck, Clock3 } from 'lucide-react'
 import { SettingsIconButton } from '../../form-controls/SettingsIconButton'
 import { useEffect, useId, useState } from 'react'
@@ -212,7 +211,7 @@ export function CodexBillingForm({
             </Label>
             <Input
               id={projectInput}
-              placeholder={translate('fork.CodexBillingForm.ea518e9800', 'proj_…')}
+              placeholder={t('fork.CodexBillingForm.ea518e9800', 'proj_…')}
               autoComplete="off"
               spellCheck={false}
               value={projectId}
@@ -227,7 +226,7 @@ export function CodexBillingForm({
             <Input
               id={keyId}
               type="password"
-              placeholder={translate('fork.CodexBillingForm.cf984f5199', 'sk-admin-…')}
+              placeholder={t('fork.CodexBillingForm.cf984f5199', 'sk-admin-…')}
               autoComplete="off"
               spellCheck={false}
               value={adminKey}
