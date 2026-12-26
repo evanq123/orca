@@ -27,11 +27,23 @@ Install Node 24+ and pnpm matching `packageManager` in `package.json`, then run:
 
 ## Publishing the fork
 
-Use **Actions → Fork release → Run workflow** on the public `llm-workspace-fork` branch. Leave **Publish** unchecked to build and verify only. Check **Publish** to create a draft, verify the four installers and checksums, and publish the stable tag at the original commit. Failed runs may leave an unpublished draft. Inspect it before deleting or rerunning. A fresh dispatch reserves the next available revision.
+Use **Actions → Fork release → Run workflow** on the public `llm-workspace-fork` branch. Leave **Publish** unchecked to build and verify only. Check **Publish** to create a draft, verify the three x64 installers (Linux, Windows and Intel macOS) and their checksums, and publish the stable tag at the original commit. Failed runs may leave an unpublished draft. Inspect it before deleting or rerunning. A fresh dispatch reserves the next available revision.
+
+Build Apple silicon separately on the dedicated Mac from that exact published tag and commit. Keep the signing identity off hosted runners and reuse the certificate to preserve Keychain approval. Verify the disk image, architecture and pinned signing certificate on the mounted app.
+
+To make the signed build available to existing Orca updaters, extend the three-installer manifest before uploading the DMG. On a trusted workstation, check out the published tag. Put the original public `fork-release.json`, the signed `orca-macos-arm64.dmg` and its `.sha512` file in a fresh directory. Check all three GitHub digests and confirm the signing run used the same tag and commit. Set `tag` and `assets` to the reviewed tag and directory, then run from the repository root.
+
+```bash
+test "$(git rev-parse HEAD)" = "$(git rev-parse "$tag^{commit}")" &&
+  ORCA_LOCAL_BUILD_VERSION="${tag#v}" GITHUB_SHA="$(git rev-parse HEAD)" \
+  node config/scripts/release/fork/verify.mjs "$assets" supplement
+```
+
+Inspect `supplement/fork-release.json` in the assets directory. Only the Apple silicon entry should be new. Keep the original manifest for rollback. Upload the checksum, replace the release manifest with the extended copy and verify its digest, then attach the DMG last. If replacement fails, restore the original manifest before retrying. Verify both uploaded file digests and update the release notes. Leave the x64 `SHA512SUMS` unchanged.
 
 The workflow uses standard public runners and uploads directly to GitHub Releases. Keep inherited workflows in `.github/upstream-workflows/` when merging a tagged upstream release. Check that only `fork-release.yml` is in `.github/workflows/` before pushing. Keep the upstream version in `package.json`. Desktop tags use `vYYYY.M.revision` in UTC.
 
-Fork builds check the latest stable release at [evanq123/orca](https://github.com/evanq123/orca/releases) and default to notifying before downloading. Turn off checks for local experiments you want to keep. AppImage updates use the Linux updater. Windows x64 installers are unsigned. Intel and Apple silicon disk images use ad-hoc signing without notarization. On those platforms a user can download, verify and open the installer from Orca and complete installation manually. Leave OS security warnings enabled. Only enable native updates after trusted signing and platform testing.
+Fork builds check the latest stable release at [evanq123/orca](https://github.com/evanq123/orca/releases) and default to notifying before downloading. Turn off checks for local experiments you want to keep. AppImage updates use the Linux updater. Windows x64 installers are unsigned. Intel disk images use ad-hoc signing. Apple silicon builds use a persistent self-signed identity. Neither is Apple notarized. For Apple silicon, download the two supplemental files from the release page and run `shasum -a 512 -c orca-macos-arm64.dmg.sha512` before opening the image. Complete macOS and Windows installations manually. Leave OS security warnings enabled. Only enable native updates after trusted signing and platform testing.
 
 ## External Harness & Model Catalog Contract
 

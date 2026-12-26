@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { createReadStream, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { createReadStream, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { FORK_VERSION, forkAssetName } from '../../../../src/shared/updater/fork-release.ts'
@@ -14,15 +14,11 @@ const { daemonProtocolVersion } = json(
 )
 const [dir, mode] = process.argv.slice(2)
 const linux = forkAssetName('linux', 'x64')
-const expected = [
-  linux,
-  forkAssetName('win32', 'x64'),
-  forkAssetName('darwin', 'arm64'),
-  forkAssetName('darwin', 'x64')
-]
+// The signed Apple silicon installer is produced separately after publication.
+const expected = [linux, forkAssetName('win32', 'x64'), forkAssetName('darwin', 'x64')]
 const metadata = ['fork-release.json', 'SHA512SUMS']
 const native = 'latest-linux.yml'
-const remote = mode === 'build' ? null : json('draft.json')
+const remote = mode === 'build' || mode === 'supplement' ? null : json('draft.json')
 function verifiedAssets() {
   return Object.fromEntries(
     remote.assets
@@ -74,6 +70,23 @@ if (mode === 'build') {
     assert.equal(doc.files[0].size, asset.size)
   }
   console.log(asset)
+} else if (mode === 'supplement') {
+  // Run locally after verifying the signed Mac build, before attaching the DMG.
+  const manifest = json(join(dir, 'fork-release.json'))
+  assert.equal(manifest.version, version)
+  assert.equal(manifest.commit, commit)
+  assert.equal(manifest.upstream, upstream)
+  assert.equal(manifest.daemonProtocolVersion, daemonProtocolVersion)
+  assert.deepEqual(manifest.files.map((file) => file.name).sort(), [...expected].sort())
+  const { name, size, sha512, hex } = await verify(forkAssetName('darwin', 'arm64'))
+  const checksum = readFileSync(join(dir, `${name}.sha512`), 'utf8')
+  assert.equal(checksum.trimEnd(), `${hex}  ${name}`)
+  manifest.files.push({ name, size, sha512 })
+  const output = join(dir, 'supplement')
+  mkdirSync(output)
+  writeFileSync(join(output, 'fork-release.json'), `${JSON.stringify(manifest, null, 2)}\n`, {
+    flag: 'wx'
+  })
 } else if (mode === 'final') {
   for (const file of metadata) {
     await verify(file)

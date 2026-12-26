@@ -36,9 +36,10 @@ if (PUBLISH === 'true') {
 
 - **Linux x64** — AppImage. Subsequent fork versions can be installed with Check for Updates.
 - **Windows x64** — Unsigned installer for manual installation only. Windows may block or warn about it.
-- **macOS** — Choose arm64 for Apple silicon or x64 for Intel. Ad-hoc signed without notarization. macOS may block it. Quit Orca before replacing the app in Applications.
+- **macOS Intel** — Ad-hoc signed x64 disk image without Apple notarization. Quit Orca before replacing it in Applications.
+- **macOS Apple silicon** — The self-signed arm64 disk image and its separate SHA-512 checksum follow after verification. Wait for both files before updating. This build is not Apple notarized.
 
-Use SHA512SUMS to check integrity before opening a download. Checksums do not establish publisher identity. Keep OS security protections enabled. Future checks default to notifications before downloading. Windows and macOS upgrades require a manual installation.`
+Use SHA512SUMS for x64 downloads. For Apple silicon run \`shasum -a 512 -c orca-macos-arm64.dmg.sha512\` in the folder containing both files. Checksums do not establish publisher identity. Keep OS security protections enabled. Future checks default to notifications before downloading. Windows and macOS upgrades require a manual installation.`
   gh(
     'release',
     'create',

@@ -3,13 +3,9 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: Publish verified installers and tag this commit
+        description: Publish the three verified x64 installers and tag this commit
         type: boolean
         default: false
-      arm64_tag:
-        description: Add a missing Apple silicon DMG to the latest published tag (publish only)
-        type: string
-        default: ''
       resume_run:
         description: Prior failed run ID to resume after a runner outage (publish only)
         type: string
@@ -34,8 +30,8 @@ jobs:
       contents: write
       actions: read
     outputs:
-      version: ${{ steps.arm.outputs.version || steps.resume.outputs.version || steps.release.outputs.version }}
-      source: ${{ steps.arm.outputs.source || steps.resume.outputs.source || github.sha }}
+      version: ${{ steps.resume.outputs.version || steps.release.outputs.version }}
+      source: ${{ steps.resume.outputs.source || github.sha }}
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -45,27 +41,6 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - id: arm
-        if: inputs.arm64_tag != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.arm64_tag }}
-          PUBLISH: ${{ inputs.publish }}
-          RESUME: ${{ inputs.resume_run }}
-        run: |
-          [[ "$PUBLISH" == true && -z "$RESUME" && "$TAG" =~ ^v20[0-9]{2}\.([1-9]|1[0-2])\.[1-9][0-9]{0,3}$ ]]
-          api="repos/$GITHUB_REPOSITORY"
-          [[ "$(gh api "$api" --jq .visibility)" == public ]]
-          gh api "$api/releases/latest" > "$RUNNER_TEMP/latest.json"
-          jq -e --arg tag "$TAG" '(.tag_name == $tag) and (.immutable != true) and
-            ([.assets[].name] | (index("orca-macos-arm64.dmg") == null) and (index("fork-release.json") != null))' "$RUNNER_TEMP/latest.json"
-          sha=$(gh api "$api/commits/$TAG" --jq .sha)
-          [[ "$sha" == "$(jq -r .target_commitish "$RUNNER_TEMP/latest.json")" ]]
-          if [[ "$sha" != "$GITHUB_SHA" ]]; then
-            gh api "$api/compare/$sha...$GITHUB_SHA" | jq -e '.status == "ahead" and [.files[].filename] == [".github/workflows/fork-release.yml"]'
-          fi
-          echo "source=$sha" >> "$GITHUB_OUTPUT"
-          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
       - id: resume
         if: inputs.resume_run != ''
         env:
@@ -103,35 +78,33 @@ jobs:
                   if name == 'orca-linux.AppImage':
                       assets.remove('latest-linux.yml')
                   exclude.append({'asset': name})
-          assert not assets and len(exclude) < 4
+          assert not assets
           with open(env['GITHUB_OUTPUT'], 'a') as out:
               print('source=' + sha, file=out)
               print('version=' + tag[1:], file=out)
               print('exclude=' + json.dumps(exclude), file=out)
           PYTHON
       - id: release
-        if: inputs.resume_run == '' && inputs.arm64_tag == ''
+        if: inputs.resume_run == ''
         env:
           GH_TOKEN: ${{ github.token }}
           PUBLISH: ${{ inputs.publish }}
         run: node config/scripts/release/fork/prepare.mjs
       - id: plan
         env:
-          ARM_ONLY: ${{ inputs.arm64_tag != '' }}
           SKIP: ${{ steps.resume.outputs.exclude || '[]' }}
         run: |
           python3 - <<'PYTHON'
           import json, os
-          targets = [
-              ('ubuntu-24.04', 'x64', 'orca-linux.AppImage'),
-              ('windows-2022', 'x64', 'orca-windows-unsigned-x64.exe'),
-              ('macos-26', 'arm64', 'orca-macos-arm64.dmg'),
-              ('macos-15-intel', 'x64', 'orca-macos-x64.dmg')
-          ]
-          if os.environ['ARM_ONLY'] == 'true':
-              targets = [('macos-latest', 'arm64', 'orca-macos-arm64.dmg')]
+          # Apple silicon is built and signed separately from the published tag.
+          targets = {
+              'orca-linux.AppImage': 'ubuntu-24.04',
+              'orca-windows-unsigned-x64.exe': 'windows-2022',
+              'orca-macos-x64.dmg': 'macos-15-intel',
+          }
           skip = {entry['asset'] for entry in json.loads(os.environ['SKIP'])}
-          builds = [dict(runner=r, arch=a, asset=f) for r, a, f in targets if f not in skip]
+          assert skip < targets.keys(), 'Expected a subset of the hosted installers to resume'
+          builds = [dict(runner=runner, asset=name) for name, runner in targets.items() if name not in skip]
           with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
               print('matrix=' + json.dumps({'include': builds}), file=out)
           PYTHON
@@ -148,7 +121,6 @@ jobs:
     env:
       SOURCE_SHA: ${{ needs.prepare.outputs.source }}
       ORCA_LOCAL_BUILD_VERSION: ${{ needs.prepare.outputs.version }}
-      ARCH: ${{ matrix.arch }}
       ASSET: ${{ matrix.asset }}
       NODE_OPTIONS: --max-old-space-size=5120
     steps:
@@ -189,40 +161,14 @@ jobs:
               mv dist/orca-windows-setup.exe "dist/$ASSET"
               ;;
             macOS)
-              "${builder[@]}" --mac dmg "--$ARCH" -c.mac.identity=-
+              "${builder[@]}" --mac dmg --x64 -c.mac.identity=-
               codesign --verify --deep --strict dist/mac*/Orca.app
               hdiutil verify "dist/$ASSET"
               ;;
           esac
           GITHUB_SHA="$SOURCE_SHA" node config/scripts/release/fork/verify.mjs dist build
-      - name: Publish supplemental Apple silicon disk image
-        if: inputs.publish && inputs.arm64_tag != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          tag="v$ORCA_LOCAL_BUILD_VERSION"
-          api="repos/$GITHUB_REPOSITORY"
-          [[ "$ASSET" == orca-macos-arm64.dmg && "$(gh api "$api/releases/latest" --jq .tag_name)" == "$tag" ]]
-          [[ "$(gh api "$api/commits/$tag" --jq .sha)" == "$SOURCE_SHA" ]]
-          [[ "$(gh api "$api" --jq .visibility)" == public ]]
-          (cd dist && shasum -a 512 "$ASSET" > "$ASSET.sha512")
-          gh release upload "$tag" "dist/$ASSET.sha512" "dist/$ASSET"
-          for file in "$ASSET" "$ASSET.sha512"; do
-            expected="sha256:$(shasum -a 256 "dist/$file" | cut -d' ' -f1)"
-            actual=$(gh api "$api/releases/latest" --jq ".assets[] | select(.name == \"$file\") | .digest")
-            [[ "$expected" == "$actual" ]]
-          done
-          gh release view "$tag" --json body --jq .body > "$RUNNER_TEMP/notes.md"
-          python3 - "$RUNNER_TEMP/notes.md" <<'PYTHON'
-          import pathlib, sys
-          notes = pathlib.Path(sys.argv[1])
-          lines = notes.read_text().splitlines()
-          mac = '- **macOS** — Choose arm64 for Apple silicon or x64 for Intel. Both are ad-hoc signed without notarization. Use orca-macos-arm64.dmg.sha512 for the supplemental ARM build. Quit Orca before replacing it in Applications.'
-          notes.write_text('\n'.join(mac if line.startswith('- **macOS**') else line for line in lines) + '\n')
-          PYTHON
-          gh release edit "$tag" --notes-file "$RUNNER_TEMP/notes.md"
       - name: Upload checked files directly to draft
-        if: inputs.publish && inputs.arm64_tag == ''
+        if: inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -241,7 +187,7 @@ jobs:
           done
 
   publish:
-    if: inputs.publish && inputs.arm64_tag == ''
+    if: inputs.publish
     needs: [prepare, build]
     runs-on: ubuntu-24.04
     permissions:
