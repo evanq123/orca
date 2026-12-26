@@ -1,3 +1,4 @@
+import { ACP_CHAT_COMMAND_IGNORING_TERMINAL } from '../../../../../../shared/agent-launch/catalog/acp-chat-command-display'
 import { useTranslate } from '@/i18n/use-translate'
 import { AgentCommandOverrideInput } from '../../../agent/launch-settings/AgentCommandOverrideInput'
 import type { AgentCatalogRowProps } from './AgentCatalogRow'
@@ -48,7 +49,11 @@ export function AgentCommandFields({
           key={`${agentId}:chat:${chatExecutable ?? ''}`}
           label={t('settings.agents.chatExecutable', 'Chat executable')}
           defaultCmd=""
-          placeholder={agentId === 'dsh' ? 'dsh' : cmdOverride || defaultCmd}
+          placeholder={
+            agentId === 'dsh'
+              ? ACP_CHAT_COMMAND_IGNORING_TERMINAL.dsh.command
+              : cmdOverride || defaultCmd
+          }
           cmdOverride={chatExecutable}
           onSaveOverride={onSaveChatExecutable}
           undoField={`${agentId}:chat-executable`}
