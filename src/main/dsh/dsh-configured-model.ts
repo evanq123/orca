@@ -167,7 +167,7 @@ function hasRouteField(config: unknown): boolean {
   )
 }
 
-/** DSH Desktop's signed-in `agent-default-model`, which `dsh --profile acp` ignores (0.2.2). */
+/** DSH Desktop's signed-in `agent-default-model`, which `dsh acp` ignores (0.2.2). */
 export async function readDshConfiguredModel(
   env: Readonly<Record<string, string | undefined>>,
   platform: NodeJS.Platform = process.platform
