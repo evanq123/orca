@@ -25,7 +25,13 @@ Install Node 24+ and pnpm matching `packageManager` in `package.json`, then run:
   pnpm run build:win
   ```
 
-Keep **Settings → Automatic Updates** off so upstream releases do not overwrite your local fork build.
+## Publishing the fork
+
+Use **Actions → Fork release → Run workflow** on the public `llm-workspace-fork` branch. Leave **Publish** unchecked to build and verify only. Check **Publish** to create a draft, verify the four installers and checksums, and publish the stable tag at the original commit. Failed runs may leave an unpublished draft. Inspect it before deleting or rerunning. A fresh dispatch reserves the next available revision.
+
+The workflow uses standard public runners and uploads directly to GitHub Releases. Keep inherited workflows in `.github/upstream-workflows/` when merging a tagged upstream release. Check that only `fork-release.yml` is in `.github/workflows/` before pushing. Keep the upstream version in `package.json`. Desktop tags use `vYYYY.M.revision` in UTC.
+
+Fork builds check the latest stable release at [evanq123/orca](https://github.com/evanq123/orca/releases) and default to notifying before downloading. Turn off checks for local experiments you want to keep. AppImage updates use the Linux updater. Windows x64 installers are unsigned. Intel and Apple silicon disk images use ad-hoc signing without notarization. On those platforms a user can download, verify and open the installer from Orca and complete installation manually. Leave OS security warnings enabled. Only enable native updates after trusted signing and platform testing.
 
 ## External Harness & Model Catalog Contract
 

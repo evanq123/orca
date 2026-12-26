@@ -1,3 +1,4 @@
+import { FORK_VERSION } from '../../shared/updater/fork-release'
 import { app } from 'electron'
 import {
   isMacInstallerReady,
@@ -275,7 +276,9 @@ export function registerAutoUpdaterHandlers({
     void preExtractDownloadedAppImageUpdate(info.downloadedFile, (filePath) =>
       linuxPackageRecovery.isInUpdaterPendingCache(filePath)
     )
-    void prestageBunAotRuntimeForUpdate(info.version)
+    if (!FORK_VERSION.test(info.version)) {
+      void prestageBunAotRuntimeForUpdate(info.version)
+    }
     const linuxPackageStatus = resolveLinuxPackageDownloadedStatus(info)
     if (linuxPackageStatus) {
       sendStatus(linuxPackageStatus)

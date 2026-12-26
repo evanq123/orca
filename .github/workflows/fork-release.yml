@@ -1,0 +1,167 @@
+name: Fork release
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish verified installers and tag this commit
+        type: boolean
+        default: false
+
+concurrency:
+  group: fork-release
+  cancel-in-progress: false
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+env:
+  ORCA_BACKGROUND_LAUNCH: '1'
+
+jobs:
+  prepare:
+    if: github.repository == 'evanq123/orca' && github.ref == 'refs/heads/llm-workspace-fork' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISH: ${{ inputs.publish }}
+        run: node config/scripts/release/fork/prepare.mjs
+
+  build:
+    needs: prepare
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x64
+            asset: orca-linux.AppImage
+          - runner: windows-2022
+            arch: x64
+            asset: orca-windows-unsigned-x64.exe
+          - runner: macos-15
+            arch: arm64
+            asset: orca-macos-arm64.dmg
+          - runner: macos-15-intel
+            arch: x64
+            asset: orca-macos-x64.dmg
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    env:
+      ORCA_LOCAL_BUILD_VERSION: ${{ needs.prepare.outputs.version }}
+      ARCH: ${{ matrix.arch }}
+      ASSET: ${{ matrix.asset }}
+      NODE_OPTIONS: --max-old-space-size=5120
+    steps:
+      - if: runner.os == 'Windows'
+        run: git config --global core.longpaths true
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install locked dependencies
+        run: |
+          npm install --global pnpm@12.18.0
+          pnpm install --frozen-lockfile
+          pnpm -C mobile install --frozen-lockfile
+      - name: Verify source
+        if: runner.os == 'Linux'
+        run: |
+          pnpm run typecheck
+          pnpm run verify:rpc-params-catalog
+          pnpm run verify:bundled-skill-guides
+          pnpm test src/main/updater/releases/fork-manifest.test.ts --maxWorkers=2
+      - name: Build desktop
+        run: |
+          if [[ "$RUNNER_OS" == macOS ]]; then pnpm run build:native; fi
+          pnpm run build:desktop:assets
+          pnpm run ensure:electron-runtime
+      - name: Package for this host
+        run: |
+          builder=(pnpm exec electron-builder --config config/electron-builder.config.cjs --publish never)
+          case "$RUNNER_OS" in
+            Linux) "${builder[@]}" --linux AppImage --x64 ;;
+            Windows)
+              "${builder[@]}" --win nsis --x64
+              mv dist/orca-windows-setup.exe "dist/$ASSET"
+              ;;
+            macOS)
+              "${builder[@]}" --mac dmg "--$ARCH" -c.mac.identity=-
+              codesign --verify --deep --strict dist/mac*/Orca.app
+              hdiutil verify "dist/$ASSET"
+              ;;
+          esac
+          node config/scripts/release/fork/verify.mjs dist build
+      - name: Upload checked files directly to draft
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$ORCA_LOCAL_BUILD_VERSION"
+          [[ "$(gh release view "$tag" --json isDraft,targetCommitish --jq 'select(.isDraft) | .targetCommitish')" == "$GITHUB_SHA" ]]
+          files=("dist/$ASSET")
+          if [[ "$RUNNER_OS" == Linux ]]; then files+=(dist/latest-linux.yml); fi
+          gh release upload "$tag" "${files[@]}"
+          api="repos/$GITHUB_REPOSITORY"
+          id=$(gh api --paginate "$api/releases?per_page=100" --jq ".[] | select(.draft and .tag_name == \"$tag\") | .id")
+          [[ "$id" =~ ^[0-9]+$ ]]
+          for file in "${files[@]}"; do
+            digest=$(node --input-type=module -e 'import {createHash} from "node:crypto"; import {createReadStream} from "node:fs"; const h = createHash("sha256"); for await (const b of createReadStream(process.argv[1])) h.update(b); console.log("sha256:" + h.digest("hex"))' "$file")
+            remote=$(gh api "$api/releases/$id" --jq ".assets[] | select(.name == \"${file##*/}\") | .digest")
+            [[ "$remote" == "$digest" ]]
+          done
+
+  publish:
+    if: inputs.publish
+    needs: [prepare, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      ORCA_LOCAL_BUILD_VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Verify draft and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$ORCA_LOCAL_BUILD_VERSION"
+          api="repos/$GITHUB_REPOSITORY"
+          id=$(gh api --paginate "$api/releases?per_page=100" --jq ".[] | select(.draft and .tag_name == \"$tag\") | .id")
+          [[ "$id" =~ ^[0-9]+$ ]]
+          gh api "$api/releases/$id" > draft.json
+          gh release download "$tag" --dir assets -p 'orca-*' -p latest-linux.yml
+          node config/scripts/release/fork/verify.mjs assets assemble
+          gh release upload "$tag" assets/fork-release.json assets/SHA512SUMS
+          gh api "$api/releases/$id" > draft.json
+          node config/scripts/release/fork/verify.mjs assets final
+          [[ "$(gh api "$api/branches/llm-workspace-fork" --jq .commit.sha)" == "$GITHUB_SHA" ]]
+          [[ "$(gh api "$api" --jq .visibility)" == public ]]
+          [[ "$(gh api "$api/git/matching-refs/tags/$tag" --jq ".[] | select(.ref == \"refs/tags/$tag\") | .ref")" == "" ]]
+          gh release edit "$tag" --draft=false --latest
+          [[ "$(gh api "$api/commits/$tag" --jq .sha)" == "$GITHUB_SHA" ]]
+          [[ "$(gh api "$api/releases/latest" --jq .tag_name)" == "$tag" ]]

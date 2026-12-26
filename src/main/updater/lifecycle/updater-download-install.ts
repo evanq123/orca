@@ -1,3 +1,4 @@
+import { FORK_VERSION } from '../../../shared/updater/fork-release'
 import { app } from 'electron'
 import {
   beginMacUpdateDownload,
@@ -250,7 +251,9 @@ export abstract class UpdaterDownloadInstall extends UpdaterInstallAdmission {
         this.downloadInFlight = false
         return
       }
-      void prestageBunAotRuntimeForUpdate(version)
+      if (!FORK_VERSION.test(version)) {
+        void prestageBunAotRuntimeForUpdate(version)
+      }
       try {
         prepareElectronUpdaterProxySession()
         await this.getAutoUpdater().downloadUpdate()

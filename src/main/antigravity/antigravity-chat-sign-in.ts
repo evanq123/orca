@@ -14,15 +14,15 @@ import {
   type AntigravityChatSignInHost,
   type AgyInvocation
 } from './antigravity-chat-account'
-import type * as accountTypes from '../../shared/agent-accounts/antigravity/antigravity-account-types'
-import * as signInFailure from './antigravity-sign-in-failure'
-import { agyLoginAnswer, agyLoginLink } from './antigravity-sign-in-url'
-import { HOST_COPY } from '../../shared/host-copy/host-copy'
 export {
   type AntigravityChatSignInHost,
   readAntigravityChatSignInStatus,
   subscribeAntigravityChatSignIn
 } from './antigravity-chat-account'
+import type * as accountTypes from '../../shared/agent-accounts/antigravity/antigravity-account-types'
+import * as signInFailure from './antigravity-sign-in-failure'
+import { agyLoginAnswer, agyLoginLink } from './antigravity-sign-in-url'
+import { HOST_COPY } from '../../shared/host-copy/host-copy'
 
 // Google's sign-in page stays usable about this long.
 const FLOW_DEADLINE_MS = 300_000
@@ -176,20 +176,26 @@ async function logIn(
   const launch = await host.agy(signal)
   const { prefixArgs = [], proxyFallbackReason } = launch
   if (host.profile) {
-    throw new Error('Use Antigravity CLI sign-in.')
+    const { runProfileLogin } = await import('./profiles/antigravity-profile-login')
+    return runProfileLogin(host.profile, launch, signal, login, () => {
+      signal.throwIfAborted()
+      current.committing = true
+    })
   }
   return login(launch.command, launch.env)
-  async function login(command: string, env: Record<string, string>) {
+  async function login(command: string, env: Record<string, string>, dir?: string) {
     current.invocation = { command, prefixArgs }
     signal.throwIfAborted()
+    const primary = dir ? ['--gemini_dir', dir, '--app_data_dir', 'antigravity-cli'] : []
+    const acp = dir ? ['--gemini-dir', dir, '--app-data-dir', 'antigravity-cli'] : []
     const run = (args: string[]) => runAgyLogin(current, command, prefixArgs, env, args)
-    const login = await run(['login', '--no-browser'])
+    const login = await run([...primary, 'login', '--no-browser'])
     const fallback =
       login?.exited &&
       !current.link &&
       !signal.aborted &&
       signInFailure.isUnsupportedAgyLoginCommand(login.tail)
-    const exit = fallback ? await run(['acp', '--login']) : login
+    const exit = fallback ? await run(['acp', ...acp, '--login']) : login
     return signInFailure.agyLoginExitFailureInfo(exit, proxyFallbackReason)
   }
 }

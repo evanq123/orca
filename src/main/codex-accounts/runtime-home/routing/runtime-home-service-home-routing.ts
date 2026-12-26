@@ -4,7 +4,7 @@ import { normalizeRuntimePathForComparison } from '../../../../shared/file-acces
 import { getDefaultWslDistro, getWslHome } from '../../../wsl/discovery/distro-catalog'
 import { getCachedWslHome } from '../../../wsl/discovery/wsl-home-cache'
 import { isWslDistroRunning } from '../../../wsl/discovery/wsl-background-distro-gate'
-import * as homes from '../../../codex/configuration/homes/codex-home-paths'
+import * as codexHomes from '../../../codex/configuration/homes/codex-home-paths'
 import { syncSystemConfigIntoManagedCodexHome } from '../../../codex/configuration/settings/codex-config-mirror'
 import { syncWslCodexConfigInDistro } from '../../../codex/configuration/settings/wsl-codex-config-sync'
 import { normalizeCodexRuntimeSelection } from '../../account-management/runtime-selection'
@@ -31,10 +31,10 @@ import { CodexRuntimeHomeManagedHome } from './runtime-home-service-managed-home
 export abstract class CodexRuntimeHomeRouting extends CodexRuntimeHomeManagedHome {
   getHostCodexHomePathsForSessionDiscovery(): string[] {
     // Transcript polling must resolve the mirror path without creating it.
-    const homes = [homes.resolveOrcaManagedCodexHomePath()]
+    const homes = [codexHomes.resolveOrcaManagedCodexHomePath()]
     if (this.isHostSystemDefaultRealHomeSelected() || this.getSelfContainedManagedHostAccount()) {
       // Include real-home history even when nested Orca inherits a managed CODEX_HOME.
-      homes.push(homes.getSystemCodexHomePath())
+      homes.push(codexHomes.getSystemCodexHomePath())
     }
     for (const perAccountHome of this.getManagedAccountHomesForSessionDiscovery()) {
       homes.push(perAccountHome)
@@ -66,7 +66,7 @@ export abstract class CodexRuntimeHomeRouting extends CodexRuntimeHomeManagedHom
       }
       return {
         kind: 'ready',
-        homePath: join(homes.getOrcaUserDataPath(), 'codex-runtime-home', 'home')
+        homePath: join(codexHomes.getOrcaUserDataPath(), 'codex-runtime-home', 'home')
       }
     }
     return { kind: 'unavailable' }
@@ -283,7 +283,7 @@ export abstract class CodexRuntimeHomeRouting extends CodexRuntimeHomeManagedHom
       // Pin the native home so nested Orca cannot inherit a managed-home OAuth conflict (#5370).
       return {
         kind: 'ready',
-        codexHomePath: homes.getSystemCodexHomePath(),
+        codexHomePath: codexHomes.getSystemCodexHomePath(),
         readingAccount: { accountId: null, runtime: 'host', wslDistro: null }
       }
     }
@@ -312,7 +312,7 @@ export abstract class CodexRuntimeHomeRouting extends CodexRuntimeHomeManagedHom
       resolveSelfContainedHomeAsync: this.resolveSelfContainedManagedHomeAsync.bind(this),
       syncMirrorResources: () => {
         this.syncForCurrentSelection(undefined, launchEnv)
-        homes.syncSystemCodexResourcesIntoManagedHome()
+        codexHomes.syncSystemCodexResourcesIntoManagedHome()
       },
       syncMirrorConfigFallback: () => syncSystemConfigIntoManagedCodexHome()
     })
@@ -320,7 +320,7 @@ export abstract class CodexRuntimeHomeRouting extends CodexRuntimeHomeManagedHom
 
   private syncMirrorForReadOnlyAppServer(launchEnv?: NodeJS.ProcessEnv): void {
     this.syncForCurrentSelection(undefined, launchEnv)
-    homes.syncSystemCodexResourcesIntoManagedHome()
+    codexHomes.syncSystemCodexResourcesIntoManagedHome()
     syncSystemConfigIntoManagedCodexHome()
   }
 }

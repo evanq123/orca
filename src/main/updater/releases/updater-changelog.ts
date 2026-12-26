@@ -1,3 +1,4 @@
+import { FORK_RELEASES, FORK_VERSION } from '../../../shared/updater/fork-release'
 import { mainSessionFetch } from '../../network/main-session-fetch'
 import type { ChangelogData } from '../../../shared/updater/update-status-types'
 import { compareVersions } from './updater-fallback'
@@ -28,6 +29,16 @@ export async function fetchChangelog(
   incomingVersion: string,
   localVersion: string
 ): Promise<ChangelogData | null> {
+  if (FORK_VERSION.test(incomingVersion)) {
+    return {
+      releasesBehind: null,
+      release: {
+        title: `Orca fork ${incomingVersion}`,
+        description: 'See the fork release notes for changes.',
+        releaseNotesUrl: `${FORK_RELEASES}/tag/v${incomingVersion}`
+      }
+    }
+  }
   const res = await mainSessionFetch('https://orca.dev/whats-new/changelog.json', {
     signal: AbortSignal.timeout(5000)
   })

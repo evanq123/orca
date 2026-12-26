@@ -9,7 +9,6 @@ import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { useTranslate } from '@/i18n/use-translate'
 import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 import { GeneralRemoteServerUpdates } from './GeneralRemoteServerUpdates'
-import { ReleaseChannelSection } from './ReleaseChannelSection'
 import { UpdateDelaySetting } from './UpdateDelaySetting'
 import { AutomaticUpdatesSetting } from './AutomaticUpdatesSetting'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
@@ -81,8 +80,6 @@ export function GeneralUpdateSettingsSection({
     60_000,
     updateStatus.state === 'not-available' && Boolean(updateStatus.delayedUpdate)
   )
-  // Hide channel switching behind Option/Alt-click because it can downgrade to unvetted builds.
-  const [channelSwitcherRevealed, setChannelSwitcherRevealed] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -149,13 +146,6 @@ export function GeneralUpdateSettingsSection({
         // The header sits 4px in; this lines a ghost action's text up with the rows' 20px right edge.
         headerAction ? <div className="pe-2">{headerAction}</div> : undefined
       }
-      onHeaderClick={(event) => {
-        // Only the title reveals channels; an Option-click on the header's Star must stay a star.
-        const onAction = event.target instanceof Element && event.target.closest('button')
-        if (event.altKey && !onAction) {
-          setChannelSwitcherRevealed((revealed) => !revealed)
-        }
-      }}
     >
       <SearchableSetting
         title={t(
@@ -182,7 +172,6 @@ export function GeneralUpdateSettingsSection({
         <AutomaticUpdatesSetting appVersion={appVersion} forceVisible={showAllRows} />
       )}
       {showUpdateDelay ? <UpdateDelaySetting forceVisible={showAllRows} /> : null}
-      {channelSwitcherRevealed ? <ReleaseChannelSection /> : null}
       <GeneralRemoteServerUpdates forceVisible={showAllRows} />
     </SettingsGroup>
   )

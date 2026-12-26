@@ -1,3 +1,4 @@
+import { FORK_RELEASES, FORK_VERSION } from './fork-release'
 import { compareAppVersions, isValidAppVersion } from '../app-lifecycle/identity/app-version'
 
 export type ReleaseChannel = 'stable' | 'rc' | 'hourly' | 'adhoc'
@@ -169,6 +170,9 @@ export function publishesServerBuild(version: string): boolean {
 
 /** Dev tags need their publishing repo or links 404. Missing versions use the releases list; latest can fail during GitHub API degradation. */
 export function getReleaseNotesUrlForVersion(version: string | null): string {
+  if (!version || FORK_VERSION.test(normalizeTagToVersion(version))) {
+    return version ? `${FORK_RELEASES}/tag/v${normalizeTagToVersion(version)}` : FORK_RELEASES
+  }
   const channel = version ? getVersionChannel(version) : null
   const repo = channel ? getReleaseRepoForChannel(channel) : MAIN_RELEASE_REPO
   return version

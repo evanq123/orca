@@ -1,3 +1,4 @@
+import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
 import { useId, useState } from 'react'
 import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
@@ -37,9 +38,15 @@ export function AutomaticUpdatesSetting({
   const [saving, setSaving] = useState(false)
   const { title, description } = getAutomaticUpdatesSettingCopy(t)
 
-  const { teamDisabled, teamForced, teamMinimumRequired, effectiveMode } =
-    resolveAutomaticUpdatesSettingState(mode, teamPolicy, appVersion)
+  const {
+    teamDisabled,
+    teamForced,
+    teamMinimumRequired,
+    effectiveMode: configuredMode
+  } = resolveAutomaticUpdatesSettingState(mode, teamPolicy, appVersion)
 
+  const guided = getShortcutPlatform() !== 'linux'
+  const effectiveMode = guided && configuredMode === 'auto' ? 'notify' : configuredMode
   function selectMode(next: AutomaticUpdateMode): void {
     if (next === effectiveMode || (next === 'off' && teamMinimumRequired)) {
       return
@@ -83,11 +90,13 @@ export function AutomaticUpdatesSetting({
               ariaLabelledBy={labelId}
               ariaDescribedBy={descriptionId}
               size="sm"
-              options={AUTOMATIC_UPDATE_MODES.map((option) => ({
-                value: option,
-                label: getAutomaticUpdateModeLabel(option, t),
-                disabled: !settingsLoaded || saving || (option === 'off' && teamMinimumRequired)
-              }))}
+              options={AUTOMATIC_UPDATE_MODES.filter((mode) => !guided || mode !== 'auto').map(
+                (option) => ({
+                  value: option,
+                  label: getAutomaticUpdateModeLabel(option, t),
+                  disabled: !settingsLoaded || saving || (option === 'off' && teamMinimumRequired)
+                })
+              )}
             />
           )
         }
