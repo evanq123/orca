@@ -6,6 +6,10 @@ on:
         description: Publish verified installers and tag this commit
         type: boolean
         default: false
+      resume_run:
+        description: Prior failed run ID to resume after a runner outage (publish only)
+        type: string
+        default: ''
 
 concurrency:
   group: fork-release
@@ -24,8 +28,11 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      actions: read
     outputs:
-      version: ${{ steps.release.outputs.version }}
+      version: ${{ steps.resume.outputs.version || steps.release.outputs.version }}
+      source: ${{ steps.resume.outputs.source || github.sha }}
+      matrix: ${{ steps.plan.outputs.matrix }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -34,11 +41,72 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
+      - id: resume
+        if: inputs.resume_run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS_RUN: ${{ inputs.resume_run }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          python3 - <<'PYTHON'
+          import json, os, re, subprocess
+          env = os.environ
+          def api(path):
+              return json.loads(subprocess.check_output(['gh', 'api', 'repos/' + env['GITHUB_REPOSITORY'] + path]))
+          run_id = env['PREVIOUS_RUN']
+          assert env['PUBLISH'] == 'true' and run_id.isdecimal()
+          run = api('/actions/runs/' + run_id)
+          assert run['path'] == '.github/workflows/fork-release.yml'
+          assert run['head_branch'] == 'llm-workspace-fork' and run['event'] == 'workflow_dispatch'
+          assert run['conclusion'] == 'failure' and api('')['visibility'] == 'public'
+          sha = run['head_sha']
+          if sha != env['GITHUB_SHA']:
+              diff = api('/compare/' + sha + '...' + env['GITHUB_SHA'])
+              assert diff['status'] == 'ahead' and [f['filename'] for f in diff['files']] == [run['path']]
+              assert diff['files'][0]['status'] == 'modified'
+          draft, = [r for r in api('/releases?per_page=100') if r['draft'] and r['target_commitish'] == sha]
+          tag = draft['tag_name']
+          assert re.fullmatch(r'v20[0-9]{2}[.](?:[1-9]|1[0-2])[.][1-9][0-9]{0,3}', tag)
+          assert not draft['prerelease']
+          jobs = api('/actions/runs/' + run_id + '/jobs')['jobs']
+          assets = {a['name'] for a in draft['assets'] if a['state'] == 'uploaded'}
+          exclude = []
+          for job in jobs:
+              if job['name'].startswith('build (') and job['conclusion'] == 'success':
+                  name = job['name'].split(', ')[-1].removesuffix(')')
+                  assets.remove(name)
+                  if name == 'orca-linux.AppImage':
+                      assets.remove('latest-linux.yml')
+                  exclude.append({'asset': name})
+          assert not assets and len(exclude) < 4
+          with open(env['GITHUB_OUTPUT'], 'a') as out:
+              print('source=' + sha, file=out)
+              print('version=' + tag[1:], file=out)
+              print('exclude=' + json.dumps(exclude), file=out)
+          PYTHON
       - id: release
+        if: inputs.resume_run == ''
         env:
           GH_TOKEN: ${{ github.token }}
           PUBLISH: ${{ inputs.publish }}
         run: node config/scripts/release/fork/prepare.mjs
+      - id: plan
+        env:
+          SKIP: ${{ steps.resume.outputs.exclude || '[]' }}
+        run: |
+          python3 - <<'PYTHON'
+          import json, os
+          targets = [
+              ('ubuntu-24.04', 'x64', 'orca-linux.AppImage'),
+              ('windows-2022', 'x64', 'orca-windows-unsigned-x64.exe'),
+              ('macos-26', 'arm64', 'orca-macos-arm64.dmg'),
+              ('macos-15-intel', 'x64', 'orca-macos-x64.dmg')
+          ]
+          skip = {entry['asset'] for entry in json.loads(os.environ['SKIP'])}
+          builds = [dict(runner=r, arch=a, asset=f) for r, a, f in targets if f not in skip]
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+              print('matrix=' + json.dumps({'include': builds}), file=out)
+          PYTHON
 
   build:
     needs: prepare
@@ -46,23 +114,11 @@ jobs:
       contents: write
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - runner: ubuntu-24.04
-            arch: x64
-            asset: orca-linux.AppImage
-          - runner: windows-2022
-            arch: x64
-            asset: orca-windows-unsigned-x64.exe
-          - runner: macos-15
-            arch: arm64
-            asset: orca-macos-arm64.dmg
-          - runner: macos-15-intel
-            arch: x64
-            asset: orca-macos-x64.dmg
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     env:
+      SOURCE_SHA: ${{ needs.prepare.outputs.source }}
       ORCA_LOCAL_BUILD_VERSION: ${{ needs.prepare.outputs.version }}
       ARCH: ${{ matrix.arch }}
       ASSET: ${{ matrix.asset }}
@@ -73,6 +129,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+          ref: ${{ needs.prepare.outputs.source }}
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: '24'
@@ -109,14 +166,14 @@ jobs:
               hdiutil verify "dist/$ASSET"
               ;;
           esac
-          node config/scripts/release/fork/verify.mjs dist build
+          GITHUB_SHA="$SOURCE_SHA" node config/scripts/release/fork/verify.mjs dist build
       - name: Upload checked files directly to draft
         if: inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="v$ORCA_LOCAL_BUILD_VERSION"
-          [[ "$(gh release view "$tag" --json isDraft,targetCommitish --jq 'select(.isDraft) | .targetCommitish')" == "$GITHUB_SHA" ]]
+          [[ "$(gh release view "$tag" --json isDraft,targetCommitish --jq 'select(.isDraft) | .targetCommitish')" == "$SOURCE_SHA" ]]
           files=("dist/$ASSET")
           if [[ "$RUNNER_OS" == Linux ]]; then files+=(dist/latest-linux.yml); fi
           gh release upload "$tag" "${files[@]}"
@@ -136,11 +193,13 @@ jobs:
     permissions:
       contents: write
     env:
+      SOURCE_SHA: ${{ needs.prepare.outputs.source }}
       ORCA_LOCAL_BUILD_VERSION: ${{ needs.prepare.outputs.version }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+          ref: ${{ needs.prepare.outputs.source }}
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: '24'
@@ -155,13 +214,13 @@ jobs:
           [[ "$id" =~ ^[0-9]+$ ]]
           gh api "$api/releases/$id" > draft.json
           gh release download "$tag" --dir assets -p 'orca-*' -p latest-linux.yml
-          node config/scripts/release/fork/verify.mjs assets assemble
+          GITHUB_SHA="$SOURCE_SHA" node config/scripts/release/fork/verify.mjs assets assemble
           gh release upload "$tag" assets/fork-release.json assets/SHA512SUMS
           gh api "$api/releases/$id" > draft.json
-          node config/scripts/release/fork/verify.mjs assets final
+          GITHUB_SHA="$SOURCE_SHA" node config/scripts/release/fork/verify.mjs assets final
           [[ "$(gh api "$api/branches/llm-workspace-fork" --jq .commit.sha)" == "$GITHUB_SHA" ]]
           [[ "$(gh api "$api" --jq .visibility)" == public ]]
           [[ "$(gh api "$api/git/matching-refs/tags/$tag" --jq ".[] | select(.ref == \"refs/tags/$tag\") | .ref")" == "" ]]
           gh release edit "$tag" --draft=false --latest
-          [[ "$(gh api "$api/commits/$tag" --jq .sha)" == "$GITHUB_SHA" ]]
+          [[ "$(gh api "$api/commits/$tag" --jq .sha)" == "$SOURCE_SHA" ]]
           [[ "$(gh api "$api/releases/latest" --jq .tag_name)" == "$tag" ]]
