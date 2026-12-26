@@ -48,6 +48,7 @@ export type AgentLaunchSettingsSource = Partial<
     | 'newWorkspaceSetupOnly'
     | 'disabledTuiAgents'
     | 'agentCmdOverrides'
+    | 'agentChatCmdOverrides'
     | 'agentLaunchChoices'
     | 'agentDefaultArgs'
     | 'agentDefaultEnv'
@@ -62,6 +63,7 @@ export type AgentLaunchSettings = {
   defaultTuiAgent: GlobalSettings['defaultTuiAgent']
   newWorkspaceSetupOnly?: boolean
   disabledTuiAgents: TuiAgent[]
+  agentChatCmdOverrides?: GlobalSettings['agentChatCmdOverrides']
   agentCmdOverrides: NonNullable<GlobalSettings['agentCmdOverrides']>
   agentDefaultArgs: NonNullable<GlobalSettings['agentDefaultArgs']>
   environmentNames: Partial<Record<TuiAgent, string[]>>
@@ -99,6 +101,7 @@ export type AgentLaunchSettingsMutation =
     }
   /** Hosts with the seed capability: applies only while no permission was ever chosen there. */
   | ({ type: 'seed-permission' } & AgentPermissionSeed)
+  | { type: 'chat-executable'; agent: 'qwen-code' | 'dsh'; value: string }
   | { type: 'command'; agent: TuiAgent; value: string }
   /** The whole terminal text, flag included, as older clients see it. */
   | { type: 'arguments'; agent: TuiAgent; value: string }
@@ -128,6 +131,7 @@ export function projectAgentLaunchSettings(
     newWorkspaceSetupOnly: false,
     disabledTuiAgents: normalizeDisabledTuiAgents(settings.disabledTuiAgents),
     agentCmdOverrides: { ...settings.agentCmdOverrides },
+    agentChatCmdOverrides: { ...settings.agentChatCmdOverrides },
     agentDefaultArgs: normalizeTuiAgentArgsRecord(composed.agentDefaultArgs),
     environmentNames: Object.fromEntries(
       Object.entries(composed.agentDefaultEnv).map(([agent, env]) => [
@@ -236,6 +240,16 @@ export function agentLaunchSettingsMutationUpdates(
     }
     case 'seed-permission':
       return seedPermissionUpdates(settings, mutation)
+    case 'chat-executable': {
+      const commands = { ...settings.agentChatCmdOverrides }
+      const value = mutation.value.trim()
+      if (value) {
+        commands[mutation.agent] = value
+      } else {
+        delete commands[mutation.agent]
+      }
+      return { agentChatCmdOverrides: commands }
+    }
     case 'command': {
       const commands = { ...settings.agentCmdOverrides }
       if (mutation.value.trim()) {

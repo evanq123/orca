@@ -150,7 +150,9 @@ export function acpLaunchSettingsKey(agent: string, settings?: AcpLaunchSettings
   const env = Object.entries(settings?.agentDefaultEnv?.[agent] ?? {}).sort(([a], [b]) =>
     a.localeCompare(b)
   )
-  return JSON.stringify([cmd, env])
+  const chat =
+    agent === 'qwen-code' || agent === 'dsh' ? settings?.agentChatCmdOverrides?.[agent] : undefined
+  return JSON.stringify([cmd, chat, env])
 }
 
 /** Publishes an ACP auth observation only when the launch's command/env settings are still current. */

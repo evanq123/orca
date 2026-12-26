@@ -1826,6 +1826,8 @@
       "modelListFallback": "Built-in list. Orca could not get a model list from this host.",
       "chatUnavailableOnWindows": "{{value0}} Chat isn't available on Windows yet, so {{value0}} opens in a terminal on this host. Chats on a macOS or Linux host still work.",
       "undetectedCommandHint": "If {{agent}} isn’t on PATH, enter its full executable path on this host.",
+      "chatExecutable": "Chat executable",
+      "chatExecutableHint": "For Chat and model discovery only. Enter a program name or full path without arguments.",
       "chatCommandTerminalOnly": "Command only affects {{agent}} in the CLI. Chats start {{agent}} with {{command}}.",
       "agentActions": "{{agent}} actions",
       "showAgentDetails": "Show {{agent}} details",

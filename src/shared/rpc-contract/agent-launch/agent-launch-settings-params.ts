@@ -93,6 +93,13 @@ export const AgentLaunchSettingsMutation = lazyZodSchema(() =>
       })
       .strict()
       .refine((value) => value.patch !== undefined || value.userArgs !== undefined),
+    z
+      .object({
+        type: z.literal('chat-executable'),
+        agent: z.enum(['qwen-code', 'dsh']),
+        value: Value
+      })
+      .strict(),
     z.object({ type: z.literal('command'), agent: Agent, value: Value }).strict(),
     z.object({ type: z.literal('arguments'), agent: Agent, value: Value }).strict(),
     z.object({ type: z.literal('user-arguments'), agent: Agent, value: Value }).strict(),
